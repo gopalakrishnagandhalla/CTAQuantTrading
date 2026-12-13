@@ -25,3 +25,24 @@
 .confluence-row i{font-style:normal}
 #analysisQuality{margin:0 0 14px;line-height:1.8}
 @media(max-width:700px){.confluence-row{grid-template-columns:1fr auto}.confluence-row span{grid-column:1 / -1;grid-row:2}.confluence-row i{grid-column:2;grid-row:1}}
+
+/* Analysis Lab v4: multi-timeframe and independent filter panels */
+#view-analysis .query-panel label{min-width:145px;flex:1 1 145px}
+#view-analysis .query-panel label input{width:100%;min-width:0}
+#multiTimeframePanel .analysis-row:first-child b,
+#verificationPanel .analysis-row:first-child b{color:var(--mint)}
+#liquidityFilterPanel .analysis-row,
+#fundingPanel .analysis-row,
+#verificationPanel .analysis-row,
+#multiTimeframePanel .analysis-row{gap:14px}
+#verificationPanel .analysis-row b{max-width:68%;white-space:normal}
+#liquidityFilterPanel .analysis-row b,
+#fundingPanel .analysis-row b,
+#multiTimeframePanel .analysis-row b{max-width:68%;white-space:normal}
+@media(max-width:600px){
+  #view-analysis .query-panel label{flex:1 1 calc(50% - 10px);min-width:0}
+  #verificationPanel .analysis-row b,
+  #liquidityFilterPanel .analysis-row b,
+  #fundingPanel .analysis-row b,
+  #multiTimeframePanel .analysis-row b{max-width:60%;overflow-wrap:anywhere}
+}
