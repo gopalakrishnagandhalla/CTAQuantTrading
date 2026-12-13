@@ -23,10 +23,10 @@ The Render service is a demo environment: it can sleep when inactive and its loc
 - Multi-timeframe analysis automatically fetches lower / primary / higher timeframe stacks and requires all three valid completed-candle directional biases to agree before MTF confirmation passes.
 - Liquidity and slippage filter performs a hypothetical visible-orderbook walk for a configurable USDT test notional, with configurable spread, slippage and side-depth thresholds. Order-book quantity units are normalized before notional math; OKX conversion fails closed if contract value metadata is incomplete.
 - Funding confirmation checks candidate-side adverse funding cost against a configurable basis-point limit and blocks when the funding rate is unavailable.
-- Independent deterministic research verifier cross-checks candidate direction, entry/stop/target geometry and R:R, primary data quality, MTF alignment, liquidity/slippage, funding and confluence. Passing status is research-only and never approves a signal or enables execution.
+- Independent deterministic research verifier v2 recomputes EMA direction, entry/stop/target geometry and R:R, primary data quality, three timeframe alignment, normalized book depth/spread/age/slippage, funding cost and confluence. Passing status is research-only and never approves a signal or enables execution.
 - Cross-exchange snapshots, price dispersion and a preliminary liquidity screening heuristic.
 - Local SQLite snapshot and candle persistence in development. History contains only candles collected by the running backend.
-- Unit tests and GitHub Actions checks for Python tests, application compilation and dashboard JavaScript syntax. Latest verified backend suite after Analysis Lab v4 integrations: 75 tests passed.
+- Unit tests and GitHub Actions checks for Python tests, application compilation and dashboard JavaScript syntax. Latest verified backend suite after Analysis Lab v4 integrations: 76 tests passed.
 
 ## Known limitations — not a finished live trading platform
 
