@@ -46,6 +46,20 @@ The Instrument Registry can still return exchange instrument metadata when CoinG
 
 An optional CoinGecko Demo API key can be configured on the backend with environment variable `COINGECKO_API_KEY`. On Render, add it under the service's **Environment** settings. Do not commit API keys or expose them in the browser dashboard.
 
+## Market data quality and freshness gate
+
+Every single-exchange REST snapshot now returns a structured `quality` assessment:
+
+- `status`: `ok`, `warning` or `blocked`.
+- `analysis_eligible`: true only when at least 60 valid candles are present, the latest completed candle is current, the OHLCV series has no detected gaps or invalid rows, and the required ticker / order-book fields are valid.
+- `freshness`: latest completed candle open time, age, lag in intervals and freshness state.
+- `integrity`: received / valid candle counts, invalid rows, timestamp ordering, irregular cadence and detected missing intervals.
+- `blocking_reasons`, `warnings`, `source_errors` and `source_coverage`: explicit explanation of the checks.
+
+Ordinary market snapshots require at least 20 candles. The Analysis endpoint applies the stricter 60-candle requirement and returns HTTP 409 with machine-readable quality details when the gate fails. A one-interval delayed closed candle, any detected candle gap, invalid OHLCV row, stale closed candle, or missing core ticker / order-book / candle source prevents analysis. Optional open-interest or funding failures are surfaced as warnings; downstream rules that need these fields must separately require them.
+
+The assessment is performed on each requested REST snapshot. It is not a continuous feed, does not prove exchange clock synchronization, and does not replace WebSocket freshness monitoring or historical backfill.
+
 ## Multi-exchange data
 
 The Bybit, Bitget and OKX adapters fetch public linear/swap market data and normalize candle records to a common UTC OHLCV structure. The response includes ticker, candles, order-book spread/depth, and derivatives fields where available. Individual source failures are returned under `quality.source_errors`; missing data is not fabricated. The Bybit linear instrument metadata loader follows `nextPageCursor` until all available pages are read.
