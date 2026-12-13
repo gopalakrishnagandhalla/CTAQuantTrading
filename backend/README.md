@@ -27,6 +27,7 @@ The static dashboard is deployed from the `web/` folder through GitHub Actions. 
 - `GET /api/market/okx/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 - `GET /api/market/compare/BTCUSDT?interval=15m&limit=200&depth_limit=20` — parallel snapshots, venue price dispersion and preliminary liquidity heuristic.
 - `GET /api/history/binance/BTCUSDT?interval=15m&limit=500` — read candles collected by this backend.
+- `GET /api/analysis/binance/BTCUSDT?interval=15m&limit=200&risk_reward=3` — quality-gated single-timeframe analysis; HTTP 409 means the completed-candle / freshness / integrity gate blocked analysis.
 
 SQLite storage is initialized at startup. Default file: `data/market_data.sqlite3`; override with `CTA_DB_PATH`. Configure a persistent volume when deploying to hosting with ephemeral local filesystems.
 
@@ -59,6 +60,20 @@ Every single-exchange REST snapshot now returns a structured `quality` assessmen
 Ordinary market snapshots require at least 20 candles. The Analysis endpoint applies the stricter 60-candle requirement and returns HTTP 409 with machine-readable quality details when the gate fails. A one-interval delayed closed candle, any detected candle gap, invalid OHLCV row, stale closed candle, or missing core ticker / order-book / candle source prevents analysis. Optional open-interest or funding failures are surfaced as warnings; downstream rules that need these fields must separately require them.
 
 The assessment is performed on each requested REST snapshot. It is not a continuous feed, does not prove exchange clock synchronization, and does not replace WebSocket freshness monitoring or historical backfill.
+
+The Analysis endpoint counts and analyzes fully closed candles only; a currently forming candle is excluded from its indicators and structure calculations. It requires at least 60 completed candles. The Analysis Lab v3 returns:
+
+- EMA 20 / 50 / 200, EMA 20 slope and price distance from EMA 20.
+- RSI 14, ATR 14 and ATR as a percentage of close.
+- MACD line, signal and histogram; Bollinger bands, bandwidth and %B.
+- ADX 14 with +DI / -DI, volume SMA 20 and relative volume versus the preceding 20 candles.
+- Descriptive latest-candle wick/body metrics and basic pattern labels.
+- Confirmed swing age, one-bar close-cross BOS / CHOCH candidates, possible latest-candle liquidity sweeps, equal-level pools and support / resistance references.
+- Fair-value-gap lifecycle states: unmitigated, partially mitigated or filled, with age in candles.
+- A six-factor explainable confluence matrix (EMA trend, swing structure, RSI, MACD, ADX direction and relative volume), plus risk-distance, percent-of-entry and ATR-multiple references.
+
+The confluence count is a rule count, not a probability, confidence percentage, historical win rate or approval. Setup references remain conditional research candidates; this engine does not authorize orders. Multi-timeframe confirmation, cost-aware validation, contract-aware sizing, independent signal verification and backtesting are not implemented.
+
 
 The cross-exchange comparison excludes snapshots with `quality.status = "blocked"` from price-dispersion aggregation and returns no liquidity-screen score for those venues. A delayed or incomplete source must remain visible as a quality warning rather than being silently treated as reliable comparison input.
 
