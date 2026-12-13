@@ -7,10 +7,11 @@
 - Binance USD-M market snapshot: ticker, OHLCV, open interest, mark/funding data and order-book spread/depth.
 - Bybit, Bitget and OKX public market-data adapters with common candle normalization.
 - Cross-exchange parallel snapshots, last-price dispersion and preliminary transparent liquidity screening heuristic.
+- Local SQLite snapshot and candle persistence with an API to read collected candle history.
 - Unit tests and GitHub Actions test workflow.
 
 ## Current milestone: Multi-exchange market data
-REST snapshots are implemented for four venues. A comparison endpoint reports price dispersion and an explicitly unvalidated liquidity heuristic. Source-level errors and quality warnings are surfaced. This is not yet a continuous WebSocket ingestion system and cross-exchange contract-size normalization is incomplete.
+REST snapshots are implemented for four venues. A comparison endpoint reports price dispersion and an explicitly unvalidated liquidity heuristic. Source-level errors and quality warnings are surfaced. Successful snapshots can now be stored in local SQLite and retrieved as collected candle history. This is not yet a continuous WebSocket ingestion system and cross-exchange contract-size normalization is incomplete.
 
 ## Next roadmap
 1. Add canonical asset/instrument mapping and contract multiplier normalization.
