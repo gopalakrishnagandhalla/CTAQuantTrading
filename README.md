@@ -7,15 +7,16 @@ Research-first crypto futures intelligence engine. The project is designed to di
 - Responsive multi-view web dashboard in `web/` with overview, coin discovery, market data, cross-exchange comparison, system status and API settings.
 - GitHub Pages deployment workflow for the static dashboard.
 - FastAPI backend in `backend/`.
-- CoinGecko market-cap-ranked asset discovery.
+- CoinGecko market-cap-ranked asset discovery with in-process caching, stale-on-provider-error fallback and explicit provider status.
 - Public USDT perpetual contract metadata checks for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX swaps.
 - Initial asset exclusion reasons for likely stablecoins, wrapped assets and leveraged/directional tokens.
 - Normalized public market snapshots for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX USDT swaps: OHLCV candles, ticker, derivatives data where available, and order-book spread/depth metrics.
+- Structured REST-snapshot quality and freshness gates: completed-candle age, candle gaps, OHLCV integrity, critical source failures and optional source warnings. Analysis is blocked unless the stricter 60-candle freshness/integrity gate passes.
 - Cross-exchange snapshot comparison, price dispersion and preliminary transparent liquidity screening heuristic.
 - Local SQLite persistence for snapshots and candle history in development; free-host deployments use explicitly temporary storage.
 - Canonical asset and instrument registry with conservative ticker matching and normalized exchange-specific order-spec fields.
 - Analysis Lab diagnostics: EMA, RSI, ATR, trend regime, swing structure, BOS/CHOCH candidates, liquidity pools, support/resistance and FVG observations.
-- Render Blueprint for a free-tier FastAPI demo backend deployment.
+- Render Blueprint for a free-tier FastAPI demo backend deployment; free-host storage is temporary and not production-safe.
 - Unit tests and GitHub Actions CI workflow.
 
 ## Run locally
