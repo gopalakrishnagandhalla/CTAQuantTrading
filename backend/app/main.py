@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Query
 from .classification import classify_asset
 from .eligibility import verify_contracts
 from .models import Asset
+from .market_data import fetch_binance_market_snapshot
 from .providers import ProviderError, discover_coingecko, fetch_futures_metadata
 
 app = FastAPI(
@@ -82,3 +83,20 @@ async def futures_verify(symbols: str = Query(..., description="Comma-separated 
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "notice": "Only public contract metadata is checked. Liquidity, spreads, candles and execution quality are not evaluated.",
     }
+
+
+@app.get("/api/market/binance/{symbol}")
+async def binance_market(
+    symbol: str,
+    interval: str = Query(default="15m"),
+    limit: int = Query(default=200, ge=20, le=1000),
+    depth_limit: int = Query(default=20),
+) -> dict:
+    try:
+        return await fetch_binance_market_snapshot(
+            symbol=symbol, interval=interval, limit=limit, depth_limit=depth_limit
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Market data request failed: {exc}") from exc
