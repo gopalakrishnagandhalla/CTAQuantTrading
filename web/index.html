@@ -144,6 +144,11 @@
           <article class="metric-card"><div class="metric-top"><span>RSI (14)</span></div><strong>—</strong><small>Momentum diagnostic</small></article>
           <article class="metric-card"><div class="metric-top"><span>ATR (14) %</span></div><strong>—</strong><small>Volatility diagnostic</small></article>
         </div>
+        <div class="quality-box" id="analysisQuality">Analysis data-quality report will appear after a successful run. Only completed candles should be used.</div>
+        <div class="section-grid analysis-layout">
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">INDICATOR DASHBOARD</div><h2>Trend, momentum & volatility</h2></div></div><div id="indicatorPanel" class="analysis-panel"><p class="empty-cell">No indicator values calculated.</p></div></article>
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">LATEST CLOSED CANDLE</div><h2>Candle diagnostics</h2></div></div><div id="candlePanel" class="analysis-panel"><p class="empty-cell">No candle diagnostics.</p></div></article>
+        </div>
         <div class="section-grid analysis-layout">
           <article class="card"><div class="card-heading"><div><div class="eyebrow">PRICE STRUCTURE</div><h2>Structure & swing levels</h2></div><span class="tiny-tag" id="analysisStatus">NOT RUN</span></div><div id="structurePanel" class="analysis-panel"><p class="empty-cell">No analysis loaded.</p></div></article>
           <article class="card"><div class="card-heading"><div><div class="eyebrow">LIQUIDITY EVENTS</div><h2>Observed candidates</h2></div></div><div id="liquidityPanel" class="analysis-panel"><p class="empty-cell">No liquidity observations.</p></div></article>
@@ -152,8 +157,9 @@
           <article class="card"><div class="card-heading"><div><div class="eyebrow">PRICE ZONES & LIQUIDITY POOLS</div><h2>Support, resistance & equal levels</h2></div></div><div id="zonesPanel" class="analysis-panel"><p class="empty-cell">No zones calculated.</p></div></article>
           <article class="card"><div class="card-heading"><div><div class="eyebrow">IMBALANCE DETECTION</div><h2>Fair-value gap candidates</h2></div></div><div id="fvgPanel" class="analysis-panel"><p class="empty-cell">No imbalance observations.</p></div></article>
         </div>
+        <article class="card analysis-setup"><div class="card-heading"><div><div class="eyebrow">EXPLAINABLE CONFLUENCE</div><h2>Directional evidence matrix</h2></div><span class="tiny-tag">RULE COUNT · NOT PROBABILITY</span></div><div id="confluencePanel" class="analysis-panel"><p class="empty-cell">No confluence matrix calculated.</p></div></article>
         <article class="card analysis-setup"><div class="card-heading"><div><div class="eyebrow">CONDITIONAL RISK FRAMEWORK</div><h2>Research setup reference</h2></div><span class="policy-off">NOT A SIGNAL</span></div><div id="setupPanel" class="analysis-panel"><p class="empty-cell">No setup reference available.</p></div></article>
-        <p class="footnote" id="analysisLimitations">Analysis requires at least 60 valid candles. Swing levels are confirmed with delayed right-side candles; the engine does not predict future prices.</p>
+        <p class="footnote" id="analysisLimitations">Analysis uses completed candles only. At least 60 valid completed candles are required. No output is an approved signal.</p>
       </section>
 
       <section class="view" id="view-compare">
