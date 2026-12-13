@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { apiBase: localStorage.getItem("ctaq_api_base") || "", assets: [], snapshot: null, compare: null };
+  const state = { apiBase: localStorage.getItem("ctaq_api_base") || "", assets: [], instruments: [], snapshot: null, compare: null };
   const exchanges = ["binance", "bybit", "bitget", "okx"];
   const labels = {binance:"Binance",bybit:"Bybit",bitget:"Bitget",okx:"OKX"};
   const money = (v, digits=2) => v == null || !Number.isFinite(Number(v)) ? "—" : new Intl.NumberFormat("en-US",{maximumFractionDigits:digits}).format(Number(v));
@@ -35,7 +35,7 @@
   function showView(name) {
     document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
     document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-    const titles={overview:"Overview",discovery:"Coin discovery",markets:"Market data",analysis:"Analysis lab",compare:"Exchange comparison",system:"System status",settings:"Settings"};
+    const titles={overview:"Overview",discovery:"Coin discovery",instruments:"Instrument mapping",markets:"Market data",analysis:"Analysis lab",compare:"Exchange comparison",system:"System status",settings:"Settings"};
     $("pageTitle").textContent=titles[name]||"Overview";
     $("sidebar").classList.remove("open");
     if(name==="settings") $("apiBase").value=state.apiBase;
@@ -93,6 +93,73 @@
   $("assetSearch").addEventListener("input",renderAssets);
   $("pageSize").addEventListener("change",loadDiscovery);
   $("includeExcluded").addEventListener("change",loadDiscovery);
+
+
+  function renderInstruments() {
+    const term=$("instrumentSearch").value.trim().toLowerCase();
+    const mapping=$("instrumentMappingFilter").value;
+    const exchange=$("instrumentExchangeFilter").value;
+    const filtered=state.instruments.filter(item=>{
+      const identity=[item.base_asset,item.canonical_name,item.canonical_symbol,item.native_symbol,item.exchange,
+        ...(item.canonical_candidates||[]).map(x=>x.name)].join(" ").toLowerCase();
+      return (!term||identity.includes(term))
+        &&(mapping==="all"||item.canonical_mapping_status===mapping)
+        &&(exchange==="all"||item.exchange===exchange);
+    });
+    $("instrumentCount").textContent=filtered.length+" shown";
+    $("instrumentRows").innerHTML=filtered.length?filtered.map(item=>{
+      const mapStatus=String(item.canonical_mapping_status||"unmatched").toUpperCase();
+      const mapClass=item.canonical_mapping_status==="matched"?"state-ready":item.canonical_mapping_status==="ambiguous"?"state-partial":"state-pending";
+      let identity=item.canonical_name?esc(item.canonical_name)+" <span class='coin-symbol'>("+esc(item.base_asset)+")</span>":esc(item.base_asset||"—");
+      if(item.canonical_mapping_status==="ambiguous"){
+        const names=(item.canonical_candidates||[]).map(x=>x.name).filter(Boolean).join(", ");
+        identity+="<div class='asset-sub'>Candidates: "+esc(names||"multiple matches")+"</div>";
+      }
+      const unit=item.order_quantity_unit==="base_asset"?"Base asset":item.order_quantity_unit==="contracts"?"Contracts":esc(item.order_quantity_unit||"—");
+      const quantity=(item.quantity_step==null?"—":price(item.quantity_step))+" / "+(item.min_order_quantity==null?"—":price(item.min_order_quantity));
+      let contractValue=item.contract_value==null?"Not published":price(item.contract_value)+" "+esc(item.contract_value_currency||"");
+      if(item.base_quantity_per_contract!=null) contractValue+=" <span class='asset-sub'>Base / contract: "+price(item.base_quantity_per_contract)+"</span>";
+      if(item.contract_multiplier!=null) contractValue+=" <span class='asset-sub'>Multiplier: "+price(item.contract_multiplier)+"</span>";
+      const exchangeName=labels[item.exchange]||item.exchange;
+      const spec=item.specification_completeness==="complete_for_basic_order_sizing"?"COMPLETE BASIC":"PARTIAL";
+      const specClass=item.specification_completeness==="complete_for_basic_order_sizing"?"state-ready":"state-partial";
+      return '<tr><td><div class="asset-name">'+identity+'</div><span class="state '+mapClass+'">'+mapStatus+'</span></td>'
+        +'<td><b>'+esc(exchangeName)+'</b><div class="asset-sub">'+esc(item.native_symbol||"")+'</div></td>'
+        +'<td>'+esc(String(item.contract_type||"—").replaceAll("_"," "))+'</td>'
+        +'<td>'+esc(item.status||"—")+'</td><td>'+unit+'</td><td>'+quantity+'</td><td>'+(item.price_tick_size==null?"—":price(item.price_tick_size))+'</td>'
+        +'<td>'+contractValue+'</td><td><span class="state '+specClass+'">'+spec+'</span></td></tr>';
+    }).join(""):'<tr><td colspan="9" class="empty-cell">No instruments match these filters.</td></tr>';
+  }
+  async function loadInstruments() {
+    $("instrumentRows").innerHTML='<tr><td colspan="9" class="empty-cell">Fetching asset identities and exchange contract specifications…</td></tr>';
+    $("instrumentSource").textContent="LOADING";
+    try {
+      const data=await request("/api/instruments?per_page=250&page=1");
+      state.instruments=data.instruments||[];
+      const summary=data.summary||{};
+      $("instrumentSummary").innerHTML=[
+        ["USDT PERPETUALS",money(summary.total,0)],
+        ["UNIQUE MATCHES",money(summary.matched,0)],
+        ["AMBIGUOUS TICKERS",money(summary.ambiguous,0)],
+        ["ORDER-SIZING SPECS",money(summary.complete_for_basic_order_sizing,0)]
+      ].map(([a,b])=>'<div class="summary-card card"><small>'+a+'</small><b>'+b+'</b></div>').join("");
+      $("instrumentSource").textContent=data.source||"EXCHANGE METADATA";
+      $("instrumentWarnings").textContent=(data.warnings||[]).length?data.warnings.join(" · "):"Exchange metadata returned for all requested venues. Review each row's mapping and specification status.";
+      $("instrumentFootnote").textContent="Metadata counts: "+Object.entries(data.exchange_metadata_counts||{}).map(([k,v])=>(labels[k]||k)+" "+v).join(" · ")+". Canonical IDs are linked only for unique exact ticker matches in the selected CoinGecko page.";
+      renderInstruments();
+      setApiStatus(true,"API connected");
+      logActivity("Instrument registry loaded",state.instruments.length+" active USDT linear perpetuals");
+    } catch(err) {
+      $("instrumentSource").textContent="LOAD FAILED";
+      $("instrumentRows").innerHTML='<tr><td colspan="9" class="empty-cell">'+esc(err.message)+'</td></tr>';
+      $("instrumentWarnings").textContent=err.message;
+      toast(err.message);
+    }
+  }
+  $("loadInstruments").addEventListener("click",loadInstruments);
+  $("instrumentSearch").addEventListener("input",renderInstruments);
+  $("instrumentMappingFilter").addEventListener("change",renderInstruments);
+  $("instrumentExchangeFilter").addEventListener("change",renderInstruments);
 
   function renderWatch(compare) {
     const venues=compare.venues||{};
