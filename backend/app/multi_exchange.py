@@ -64,6 +64,77 @@ def _book_metrics(bids: list, asks: list) -> dict[str, float | None]:
     return calculate_orderbook_metrics({"bids": bids, "asks": asks})
 
 
+def _normalize_orderbook_levels(
+    exchange: str,
+    symbol: str,
+    bids: list,
+    asks: list,
+    timestamp_ms: Any,
+    instrument: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any], list[str]]:
+    """Normalize linear contract book quantities to base-asset units before notional math."""
+    warnings: list[str] = []
+    normalized_bids = bids
+    normalized_asks = asks
+    quantity_unit = "base_asset"
+    unit_source = {
+        "bybit": "Bybit linear USDT contract order-book size represented in base-asset quantity.",
+        "bitget": "Bitget USDT-FUTURES order-book quantities as returned for the base-coin contract.",
+        "okx": None,
+    }.get(exchange, "Exchange adapter base-asset quantity.")
+
+    if exchange == "okx":
+        instrument = instrument or {}
+        base_asset = symbol[:-4]
+        ct_val = _float(instrument.get("ctVal"))
+        ct_mult = _float(instrument.get("ctMult"))
+        ct_val_ccy = str(instrument.get("ctValCcy") or "").upper()
+        ct_type = str(instrument.get("ctType") or "").lower()
+        if (
+            ct_val is not None and ct_mult is not None
+            and ct_val > 0 and ct_mult > 0
+            and ct_val_ccy == base_asset and ct_type == "linear"
+        ):
+            base_per_contract = ct_val * ct_mult
+            normalized_bids = [
+                [row[0], _float(row[1]) * base_per_contract]
+                for row in bids if isinstance(row, (list, tuple)) and len(row) >= 2
+                and _float(row[1]) is not None
+            ]
+            normalized_asks = [
+                [row[0], _float(row[1]) * base_per_contract]
+                for row in asks if isinstance(row, (list, tuple)) and len(row) >= 2
+                and _float(row[1]) is not None
+            ]
+            unit_source = (
+                "OKX linear SWAP contract counts converted to base units using ctVal × ctMult; "
+                "ctValCcy matches the symbol base asset."
+            )
+        else:
+            quantity_unit = "contracts_unconverted"
+            unit_source = (
+                "OKX contract quantity cannot be converted safely: missing or incompatible "
+                "ctVal, ctMult, ctValCcy or ctType."
+            )
+            warnings.append("orderbook_quantity_unit_unverified")
+
+    metrics = None
+    if quantity_unit == "base_asset":
+        try:
+            metrics = _book_metrics(normalized_bids, normalized_asks)
+        except (TypeError, ValueError, KeyError) as exc:
+            warnings.append("orderbook_invalid: " + str(exc))
+
+    levels = {
+        "quantity_unit": quantity_unit,
+        "bids": normalized_bids,
+        "asks": normalized_asks,
+        "timestamp_ms": timestamp_ms,
+        "quantity_unit_source": unit_source,
+    }
+    return metrics, levels, warnings
+
+
 async def _request(client: httpx.AsyncClient, base: str, path: str, params: dict[str, Any]) -> Any:
     response = await client.get(base + path, params=params)
     response.raise_for_status()
@@ -166,66 +237,16 @@ async def fetch_exchange_snapshot(exchange: str, symbol: str, interval: str = "1
     )
     bids = book_data.get("b", book_data.get("bids", [])) if isinstance(book_data, dict) else []
     asks = book_data.get("a", book_data.get("asks", [])) if isinstance(book_data, dict) else []
-    raw_book_timestamp = (
-        book_data.get("ts") if isinstance(book_data, dict) else None
+    raw_book_timestamp = book_data.get("ts") if isinstance(book_data, dict) else None
+    orderbook, orderbook_levels, orderbook_warnings = _normalize_orderbook_levels(
+        exchange,
+        symbol,
+        bids,
+        asks,
+        raw_book_timestamp,
+        instrument=first("instrument") if exchange == "okx" else None,
     )
-    normalized_bids = bids
-    normalized_asks = asks
-    orderbook_unit = "base_asset"
-    unit_source = {
-        "bybit": "Bybit linear contract quantity normalized to base-asset units.",
-        "bitget": "Bitget USDT-FUTURES orderbook quantity as reported by its public market-data API.",
-        "okx": None,
-    }.get(exchange)
-
-    if exchange == "okx":
-        instrument = first("instrument")
-        base_asset = symbol[:-4]
-        ct_val = _float(instrument.get("ctVal"))
-        ct_mult = _float(instrument.get("ctMult"))
-        ct_val_ccy = str(instrument.get("ctValCcy") or "").upper()
-        ct_type = str(instrument.get("ctType") or "").lower()
-        if (
-            ct_val is not None and ct_mult is not None
-            and ct_val > 0 and ct_mult > 0
-            and ct_val_ccy == base_asset and ct_type == "linear"
-        ):
-            base_per_contract = ct_val * ct_mult
-            normalized_bids = [
-                [row[0], _float(row[1]) * base_per_contract]
-                for row in bids if isinstance(row, (list, tuple)) and len(row) >= 2
-                and _float(row[1]) is not None
-            ]
-            normalized_asks = [
-                [row[0], _float(row[1]) * base_per_contract]
-                for row in asks if isinstance(row, (list, tuple)) and len(row) >= 2
-                and _float(row[1]) is not None
-            ]
-            unit_source = (
-                "OKX linear SWAP contracts converted to base units using ctVal × ctMult; "
-                "ctValCcy matches the symbol base asset."
-            )
-        else:
-            orderbook_unit = "contracts_unconverted"
-            unit_source = (
-                "OKX contract quantity cannot be converted safely: missing or incompatible "
-                "ctVal, ctMult, ctValCcy or ctType."
-            )
-            warnings.append("orderbook_quantity_unit_unverified")
-
-    orderbook = None
-    if orderbook_unit == "base_asset":
-        try:
-            orderbook = _book_metrics(normalized_bids, normalized_asks)
-        except (TypeError, ValueError, KeyError) as exc:
-            warnings.append("orderbook_invalid: " + str(exc))
-    orderbook_levels = {
-        "quantity_unit": orderbook_unit,
-        "bids": normalized_bids,
-        "asks": normalized_asks,
-        "timestamp_ms": raw_book_timestamp,
-        "quantity_unit_source": unit_source,
-    }
+    warnings.extend(orderbook_warnings)
 
     if exchange == "bybit":
         ticker_fields = {
