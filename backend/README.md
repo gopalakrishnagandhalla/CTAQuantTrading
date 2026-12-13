@@ -25,6 +25,8 @@ API docs: `http://127.0.0.1:8000/docs`
 - `GET /api/market/compare/BTCUSDT?interval=15m&limit=200&depth_limit=20` — parallel snapshots, venue price dispersion and preliminary liquidity heuristic.
 - `GET /api/history/binance/BTCUSDT?interval=15m&limit=500` — read candles collected by this backend.
 
+SQLite storage is initialized at startup. Default file: `data/market_data.sqlite3`; override with `CTA_DB_PATH`. Configure a persistent volume when deploying to hosting with ephemeral local filesystems.
+
 ## Multi-exchange data
 
 The Bybit, Bitget and OKX adapters fetch public linear/swap market data and normalize candle records to a common UTC OHLCV structure. The response includes ticker, candles, order-book spread/depth, and derivatives fields where available. Individual source failures are returned under `quality.source_errors`; missing data is not fabricated.
