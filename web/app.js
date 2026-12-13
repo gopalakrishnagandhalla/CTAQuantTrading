@@ -300,7 +300,10 @@
       ["RELATIVE VOLUME",volume.relative_volume==null?"—":money(volume.relative_volume,2)+"x","Versus previous 20 candles"]
     ];
     $("analysisMetrics").innerHTML=metrics.map(([title,value,note])=>'<article class="metric-card"><div class="metric-top"><span>'+esc(title)+'</span></div><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></article>').join("");
-    $("analysisStatus").textContent="READY · "+(payload.analysis_candles_used||a.candles_analyzed||"—")+" CLOSED";
+    const verifier=payload.independent_verification||{};
+    const filterBadge=verifier.status==="research_filters_passed_not_a_signal"
+      ?"FILTERS PASS · NOT A SIGNAL":"RESEARCH FILTERS BLOCKED / UNVERIFIED";
+    $("analysisStatus").textContent=filterBadge+" · "+(payload.analysis_candles_used||a.candles_analyzed||"—")+" CLOSED";
     const qualityLines=[
       "DATA QUALITY: "+String(quality.status||"unknown").toUpperCase(),
       "Analysis eligible: "+(quality.analysis_eligible?"YES":"NO"),
