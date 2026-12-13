@@ -23,6 +23,7 @@
     <nav class="side-nav" aria-label="Main navigation">
       <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
       <button class="nav-item" data-view="discovery"><span class="nav-icon">⌕</span>Coin discovery</button>
+      <button class="nav-item" data-view="instruments"><span class="nav-icon">▤</span>Instrument mapping</button>
       <button class="nav-item" data-view="markets"><span class="nav-icon">⌁</span>Market data</button>
       <button class="nav-item" data-view="analysis"><span class="nav-icon">⌖</span>Analysis lab</button>
       <button class="nav-item" data-view="compare"><span class="nav-icon">⇄</span>Exchange comparison</button>
@@ -88,6 +89,27 @@
         <div class="filter-row"><label class="search-box">⌕ <input id="assetSearch" type="search" placeholder="Search name or symbol..."></label><label class="select-wrap"><span>PAGE SIZE</span><select id="pageSize"><option value="50">50 assets</option><option value="100" selected>100 assets</option><option value="250">250 assets</option></select></label><label class="check-label"><input type="checkbox" id="includeExcluded"> Include excluded</label></div>
         <article class="card"><div class="card-heading"><div><div class="eyebrow">COINGECKO DISCOVERY</div><h2>Asset universe <span class="subtle-count" id="discoveryCount">—</span></h2></div><span class="tiny-tag" id="discoverySource">SOURCE NOT LOADED</span></div><div class="table-wrap"><table><thead><tr><th>ASSET</th><th>SYMBOL</th><th>MARKET CAP</th><th>24H VOLUME</th><th>PRICE</th><th>CLASSIFICATION</th></tr></thead><tbody id="assetRows"><tr><td colspan="6" class="empty-cell">Load assets after connecting your backend API.</td></tr></tbody></table></div></article>
         <p class="footnote">Discovery is not proof of an active futures contract. CoinMarketCap integration and canonical asset identity mapping are still pending.</p>
+      </section>
+
+      <section class="view" id="view-instruments">
+        <div class="page-heading"><div><div class="eyebrow">CANONICAL IDENTITY / CONTRACT SPECS</div><h1>Instrument mapping<span class="heading-period">.</span></h1><p>Link exchange instruments to canonical assets only when the ticker match is unique, and keep venue-specific sizing rules separate.</p></div><button class="btn btn-primary" id="loadInstruments">↻ Load instrument specs</button></div>
+        <div class="notice-bar"><span class="notice-symbol">i</span><div><b>Conservative identity matching</b><span>Duplicate tickers are marked ambiguous. No contract multiplier is invented when an exchange does not publish one in the metadata response.</span></div></div>
+        <div class="filter-row">
+          <label class="search-box">⌕ <input id="instrumentSearch" type="search" placeholder="Search asset, symbol or exchange..."></label>
+          <label class="select-wrap"><span>MAPPING</span><select id="instrumentMappingFilter"><option value="all">All mappings</option><option value="matched">Matched</option><option value="ambiguous">Ambiguous</option><option value="unmatched">Unmatched</option></select></label>
+          <label class="select-wrap"><span>EXCHANGE</span><select id="instrumentExchangeFilter"><option value="all">All exchanges</option><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="bitget">Bitget</option><option value="okx">OKX</option></select></label>
+        </div>
+        <div class="comparison-summary" id="instrumentSummary">
+          <div class="summary-card card"><small>USDT PERPETUALS</small><b>—</b></div>
+          <div class="summary-card card"><small>UNIQUE MATCHES</small><b>—</b></div>
+          <div class="summary-card card"><small>AMBIGUOUS TICKERS</small><b>—</b></div>
+          <div class="summary-card card"><small>ORDER-SIZING SPECS</small><b>—</b></div>
+        </div>
+        <article class="card"><div class="card-heading"><div><div class="eyebrow">NORMALIZED INSTRUMENT DIRECTORY</div><h2>Perpetual contract specifications <span class="subtle-count" id="instrumentCount">—</span></h2></div><span class="tiny-tag" id="instrumentSource">SOURCE NOT LOADED</span></div>
+          <div class="table-wrap"><table><thead><tr><th>CANONICAL ASSET</th><th>EXCHANGE / SYMBOL</th><th>CONTRACT</th><th>STATUS</th><th>QTY UNIT</th><th>QTY STEP / MIN</th><th>PRICE TICK</th><th>CONTRACT VALUE</th><th>SPEC QUALITY</th></tr></thead><tbody id="instrumentRows"><tr><td colspan="9" class="empty-cell">Connect the backend API and load instrument metadata.</td></tr></tbody></table></div>
+        </article>
+        <p class="footnote" id="instrumentFootnote">Symbol matching is provisional. Cross-exchange quantity conversion is not enabled until each venue's product-specific contract units are independently verified.</p>
+        <div class="quality-box" id="instrumentWarnings">No instrument metadata loaded.</div>
       </section>
 
       <section class="view" id="view-markets">
