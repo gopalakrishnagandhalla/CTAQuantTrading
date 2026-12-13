@@ -117,7 +117,10 @@ class AnalysisQualityGateTests(unittest.IsolatedAsyncioTestCase):
             "directional_bias": "bullish",
             "latest_close": 101.0,
             "market_structure": {"label": "HH_HL"},
-            "indicators": {"rsi14": 60.0, "adx14": {"adx": 25.0}},
+            "indicators": {
+                "ema20": 100.0, "ema50": 99.0,
+                "rsi14": 60.0, "adx14": {"adx": 25.0},
+            },
             "setup_research": {
                 "status": "research_candidate_not_a_signal",
                 "side": "long",
