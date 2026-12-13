@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 import asyncio
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+import os
 
 from .classification import classify_asset
 from .eligibility import verify_contracts
@@ -14,10 +16,22 @@ from .cross_exchange import compare_exchange_snapshots
 from .storage import get_candle_history, initialize_storage, save_snapshot
 from .providers import ProviderError, discover_coingecko, fetch_futures_metadata
 
+allowed_origins = [origin.strip() for origin in os.getenv("CTA_CORS_ORIGINS", "*").split(",") if origin.strip()]
+
 app = FastAPI(
     title="CTAQuantTrading API",
     version="0.1.0",
     description="Research-only crypto asset discovery and futures eligibility verification.",
+)
+
+# Public read-only API endpoints are consumed by the static GitHub Pages dashboard.
+# Set CTA_CORS_ORIGINS to a comma-separated allowlist when deploying the backend.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins or ["*"],
+    allow_credentials=False,
+    allow_methods=["GET"],
+    allow_headers=["*"],
 )
 
 
