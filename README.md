@@ -6,12 +6,13 @@ Research-first crypto futures intelligence engine. The project is designed to di
 
 - Static dashboard foundation in `web/`.
 - FastAPI backend in `backend/`.
-- CoinGecko market-cap-ranked asset discovery endpoint.
+- CoinGecko market-cap-ranked asset discovery.
 - Public USDT perpetual contract metadata checks for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX swaps.
-- Explicit exclusion reasons for likely stablecoins, wrapped assets and leveraged/directional tokens.
-- Unit tests and GitHub Actions test workflow.
+- Initial asset exclusion reasons for likely stablecoins, wrapped assets and leveraged/directional tokens.
+- First normalized Binance USDⓈ-M market snapshot: OHLCV candles, 24-hour ticker, open interest, mark/funding data and order-book spread/depth metrics.
+- Unit tests and GitHub Actions CI workflow.
 
-## Run the API locally
+## Run locally
 
 ```bash
 cd backend
@@ -22,21 +23,23 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Then open `http://127.0.0.1:8000/docs`.
+Open `http://127.0.0.1:8000/docs`.
 
 ## API endpoints
 
 - `GET /api/health`
 - `GET /api/discovery?per_page=100&page=1`
 - `GET /api/futures/verify?symbols=BTC,ETH,SOL`
+- `GET /api/market/binance/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 
-## Safety and accuracy boundaries
+## Accuracy and safety boundaries
 
 - Research-only: live order execution is not implemented.
-- CoinGecko discovery is implemented; CoinMarketCap is a planned second discovery provider, not yet connected.
-- Futures checks use public exchange instrument metadata and ticker symbols. Ticker matches can be ambiguous and are a preliminary eligibility check, not canonical asset identity proof.
-- Contract availability does not establish liquidity, acceptable spreads, sufficient history or a valid trade setup.
-- A missing exchange response must not be interpreted as proof that a contract is unavailable.
+- CoinGecko discovery is implemented; CoinMarketCap is planned but not connected.
+- Binance is the first normalized market-data adapter; other exchange data adapters and WebSocket ingestion are pending.
+- Futures metadata checks do not establish liquidity or a valid trade setup.
+- Order-book depth covers only the requested visible levels; it is not guaranteed executable liquidity.
+- Open-interest notional is an estimate using mark price.
 - No signal generation, entry/exit engine, backtesting or Telegram distribution is active yet.
 - Never commit private API keys or credentials.
 
