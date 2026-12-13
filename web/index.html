@@ -24,6 +24,7 @@
       <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
       <button class="nav-item" data-view="discovery"><span class="nav-icon">⌕</span>Coin discovery</button>
       <button class="nav-item" data-view="markets"><span class="nav-icon">⌁</span>Market data</button>
+      <button class="nav-item" data-view="analysis"><span class="nav-icon">⌖</span>Analysis lab</button>
       <button class="nav-item" data-view="compare"><span class="nav-icon">⇄</span>Exchange comparison</button>
       <button class="nav-item" data-view="system"><span class="nav-icon">◈</span>System status</button>
       <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
@@ -102,6 +103,30 @@
           <article class="card chart-card"><div class="card-heading"><div><div class="eyebrow">PRICE STRUCTURE</div><h2 id="chartTitle">BTCUSDT · 15m</h2></div><span class="tiny-tag" id="candleStatus">NO DATA</span></div><canvas id="candleChart" height="280" aria-label="Candlestick chart"></canvas><div class="chart-legend"><span><i class="legend-up"></i> Bull candle</span><span><i class="legend-down"></i> Bear candle</span><span id="candleCount">0 candles</span></div></article>
           <article class="card"><div class="card-heading"><div><div class="eyebrow">ORDER BOOK</div><h2>Liquidity snapshot</h2></div></div><div class="book-metrics" id="bookMetrics"><div><small>BEST BID</small><b>—</b></div><div><small>BEST ASK</small><b>—</b></div><div><small>SPREAD</small><b>—</b></div><div><small>VISIBLE DEPTH</small><b>—</b></div><div><small>DEPTH IMBALANCE</small><b>—</b></div></div><div class="quality-box" id="marketQuality">No market snapshot loaded.</div></article>
         </div>
+      </section>
+
+
+      <section class="view" id="view-analysis">
+        <div class="page-heading"><div><div class="eyebrow">QUANTITATIVE RESEARCH / CHART DIAGNOSTICS</div><h1>Analysis lab<span class="heading-period">.</span></h1><p>Explainable market regime, trend alignment, swing structure and conditional risk references.</p></div><button class="btn btn-primary" id="runAnalysis">Run analysis ↗</button></div>
+        <div class="query-panel card">
+          <label><span>CONTRACT SYMBOL</span><input id="analysisSymbol" value="BTCUSDT" maxlength="24"></label>
+          <label><span>EXCHANGE</span><select id="analysisExchange"><option value="binance">Binance USD-M</option><option value="bybit">Bybit Linear</option><option value="bitget">Bitget USDT-FUTURES</option><option value="okx">OKX Swap</option></select></label>
+          <label><span>TIMEFRAME</span><select id="analysisInterval"><option>5m</option><option selected>15m</option><option>1h</option><option>4h</option><option>1d</option></select></label>
+          <label><span>RISK / REWARD REFERENCE</span><select id="analysisRR"><option value="2">1 : 2</option><option value="3" selected>1 : 3</option><option value="4">1 : 4</option></select></label>
+        </div>
+        <div class="notice-bar"><span class="notice-symbol">!</span><div><b>Research output only</b><span>Directional bias and entry/stop/target references are not approved signals. No trade is sent or executed. Use independent validation and realistic costs before any decision.</span></div></div>
+        <div class="metric-grid analysis-metrics" id="analysisMetrics">
+          <article class="metric-card"><div class="metric-top"><span>MARKET REGIME</span></div><strong>—</strong><small>Run analysis to calculate</small></article>
+          <article class="metric-card"><div class="metric-top"><span>DIRECTIONAL BIAS</span></div><strong>—</strong><small>EMA 20 / 50 alignment</small></article>
+          <article class="metric-card"><div class="metric-top"><span>RSI (14)</span></div><strong>—</strong><small>Momentum diagnostic</small></article>
+          <article class="metric-card"><div class="metric-top"><span>ATR (14) %</span></div><strong>—</strong><small>Volatility diagnostic</small></article>
+        </div>
+        <div class="section-grid analysis-layout">
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">PRICE STRUCTURE</div><h2>Structure & swing levels</h2></div><span class="tiny-tag" id="analysisStatus">NOT RUN</span></div><div id="structurePanel" class="analysis-panel"><p class="empty-cell">No analysis loaded.</p></div></article>
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">LIQUIDITY EVENTS</div><h2>Observed candidates</h2></div></div><div id="liquidityPanel" class="analysis-panel"><p class="empty-cell">No liquidity observations.</p></div></article>
+        </div>
+        <article class="card analysis-setup"><div class="card-heading"><div><div class="eyebrow">CONDITIONAL RISK FRAMEWORK</div><h2>Research setup reference</h2></div><span class="policy-off">NOT A SIGNAL</span></div><div id="setupPanel" class="analysis-panel"><p class="empty-cell">No setup reference available.</p></div></article>
+        <p class="footnote" id="analysisLimitations">Analysis requires at least 60 valid candles. Swing levels are confirmed with delayed right-side candles; the engine does not predict future prices.</p>
       </section>
 
       <section class="view" id="view-compare">
