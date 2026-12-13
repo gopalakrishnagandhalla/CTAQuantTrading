@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 import os
 
+from .analysis_engine import analyze_candles
 from .classification import classify_asset
 from .eligibility import verify_contracts
 from .models import Asset
@@ -185,3 +186,45 @@ async def candle_history(
         "interval": interval, "count": len(candles), "candles": candles,
         "notice": "Only snapshots previously collected by this backend are available. Missing history is not fetched automatically.",
     }
+
+
+@app.get("/api/analysis/{exchange}/{symbol}")
+async def market_analysis(
+    exchange: str,
+    symbol: str,
+    interval: str = Query(default="15m"),
+    limit: int = Query(default=200, ge=60, le=1000),
+    risk_reward: float = Query(default=3.0, ge=1.0, le=5.0),
+) -> dict:
+    """Return transparent chart diagnostics; this endpoint never emits an approved signal."""
+    allowed = {"binance", "bybit", "bitget", "okx"}
+    venue = exchange.lower()
+    if venue not in allowed:
+        raise HTTPException(status_code=400, detail="Unsupported exchange.")
+    try:
+        if venue == "binance":
+            snapshot = await fetch_binance_market_snapshot(
+                symbol=symbol, interval=interval, limit=limit, depth_limit=20
+            )
+        else:
+            snapshot = await fetch_exchange_snapshot(
+                exchange=venue, symbol=symbol, interval=interval,
+                limit=limit, depth_limit=20
+            )
+        quality = snapshot.get("quality") or {}
+        if quality.get("status") not in {"ok", "warning", None}:
+            raise ValueError("Market data quality gate did not pass.")
+        result = analyze_candles(snapshot.get("candles") or [], risk_reward=risk_reward)
+        return {
+            "exchange": venue,
+            "symbol": snapshot.get("symbol", symbol.upper()),
+            "interval": interval,
+            "retrieved_at": snapshot.get("retrieved_at"),
+            "data_quality": quality,
+            "analysis": result,
+            "execution": {"enabled": False, "signal_approved": False},
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Market analysis failed: {exc}") from exc
