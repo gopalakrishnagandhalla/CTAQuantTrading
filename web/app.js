@@ -16,7 +16,14 @@
     const response = await fetch(api(path), {headers:{"Accept":"application/json"}});
     if (!response.ok) {
       let detail="HTTP "+response.status;
-      try { const body=await response.json(); detail=body.detail || detail; } catch {}
+      try {
+        const body=await response.json();
+        const payload=body.detail;
+        if (payload && typeof payload==="object") {
+          const reasons=[...(payload.blocking_reasons||[]),...(payload.warnings||[])];
+          detail=[payload.message||("HTTP "+response.status),...reasons].join(" · ");
+        } else if (payload) detail=String(payload);
+      } catch {}
       throw new Error(detail);
     }
     return response.json();
@@ -243,8 +250,18 @@
       ["VISIBLE DEPTH","$"+compact((book.bid_depth_notional||0)+(book.ask_depth_notional||0))],
       ["DEPTH IMBALANCE",book.depth_imbalance==null?"—":(book.depth_imbalance*100).toFixed(1)+"%"]
     ].map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join("");
-    const warnings=[...(data.quality?.warnings||[]),...Object.entries(data.quality?.source_errors||{}).map(([k,v])=>k+": "+v)];
-    $("marketQuality").textContent=warnings.length?"Quality warnings: "+warnings.join(" · "):"Quality checks returned no warnings. This is a snapshot, not a streaming feed.";
+    const quality=data.quality||{},freshness=quality.freshness||{},integrity=quality.integrity||{};
+    const warnings=[...(quality.blocking_reasons||[]),...(quality.warnings||[]),
+      ...Object.entries(quality.source_errors||{}).map(([k,v])=>k+": "+v)];
+    const summary=[
+      "QUALITY "+String(quality.status||"unknown").toUpperCase(),
+      "Analysis eligible: "+(quality.analysis_eligible?"YES":"NO"),
+      "Candle freshness: "+String(freshness.status||"unknown"),
+      "Closed candle lag: "+(freshness.lag_intervals==null?"—":freshness.lag_intervals+" intervals"),
+      "Missing candle intervals: "+(integrity.missing_intervals??"—"),
+      "Invalid rows: "+(integrity.invalid_candle_rows??"—")
+    ];
+    $("marketQuality").textContent=[...summary,...warnings,"Snapshot only; not a streaming feed."].join(" · ");
     logActivity("Market snapshot loaded",data.exchange+" · "+data.symbol+" · "+data.interval);
   }
   async function loadMarket() {
