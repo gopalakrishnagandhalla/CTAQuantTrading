@@ -9,6 +9,7 @@ import httpx
 
 from .config import HTTP_TIMEOUT_SECONDS
 from .market_data import calculate_orderbook_metrics, normalize_klines, INTERVAL_SECONDS
+from .quality_engine import assess_snapshot_quality
 
 
 class ExchangeDataError(RuntimeError):
@@ -207,9 +208,10 @@ async def fetch_exchange_snapshot(exchange: str, symbol: str, interval: str = "1
         quote_volume = quote_volume * last
     oi_notional = oi * mark if oi is not None and mark is not None else None
 
-    return {
+    now_ms = int(time.time() * 1000)
+    snapshot = {
         "exchange": exchange, "symbol": symbol, "interval": interval,
-        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "retrieved_at": datetime.fromtimestamp(now_ms / 1000, timezone.utc).isoformat(),
         "ticker": {
             "last_price": last, "quote_volume_24h_usdt": quote_volume,
             "price_change_pct_24h": _float(ticker_fields["change"]),
@@ -226,3 +228,7 @@ async def fetch_exchange_snapshot(exchange: str, symbol: str, interval: str = "1
         },
         "notice": "Public exchange market data. Metrics and units differ by venue; open-interest notional is an estimate where calculated. Compare only after instrument and contract-size normalization.",
     }
+    snapshot["quality"] = assess_snapshot_quality(
+        snapshot, now_ms=now_ms, minimum_candles=20
+    )
+    return snapshot
