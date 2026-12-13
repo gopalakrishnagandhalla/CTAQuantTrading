@@ -19,6 +19,7 @@ The static dashboard is deployed from the `web/` folder through GitHub Actions. 
 
 - `GET /api/health`
 - `GET /api/discovery?per_page=100&page=1` — CoinGecko discovery.
+- `GET /api/instruments?per_page=250&page=1` — canonical ticker matching and normalized active USDT linear perpetual instrument specifications across Binance, Bybit, Bitget and OKX.
 - `GET /api/futures/verify?symbols=BTC,ETH,SOL` — contract metadata checks.
 - `GET /api/market/binance/BTCUSDT?interval=15m&limit=200&depth_limit=20` — Binance USD-M market snapshot.
 - `GET /api/market/bybit/BTCUSDT?interval=15m&limit=200&depth_limit=20`
@@ -31,13 +32,17 @@ SQLite storage is initialized at startup. Default file: `data/market_data.sqlite
 
 ## Multi-exchange data
 
-The Bybit, Bitget and OKX adapters fetch public linear/swap market data and normalize candle records to a common UTC OHLCV structure. The response includes ticker, candles, order-book spread/depth, and derivatives fields where available. Individual source failures are returned under `quality.source_errors`; missing data is not fabricated.
+The Bybit, Bitget and OKX adapters fetch public linear/swap market data and normalize candle records to a common UTC OHLCV structure. The response includes ticker, candles, order-book spread/depth, and derivatives fields where available. Individual source failures are returned under `quality.source_errors`; missing data is not fabricated. The Bybit linear instrument metadata loader follows `nextPageCursor` until all available pages are read.
 
 Official API references:
 - Bybit V5 market endpoints: https://bybit-exchange.github.io/docs/api-explorer/v5/market/market
 - Bitget market data: https://www.bitget.com/docs/catalog/market/market-data
 - Bitget derivatives/funding: https://www.bitget.com/docs/catalog/market/derivatives
 - OKX API V5: https://www.okx.com/docs-v5/en/
+
+## Instrument identity and sizing normalization
+
+`/api/instruments` matches an exchange base-asset ticker against the selected CoinGecko markets page. It assigns `coingecko:<id>` only when one unique exact symbol match exists; duplicate tickers are marked `ambiguous` and unmatched tickers remain unlinked. No fuzzy name matching or guessed aliases are used. The returned venue specifications keep price tick, quantity step, minimum order size, minimum notional, order quantity unit, contract face value and contract multiplier in separate fields. OKX `ctVal` / `ctValCcy` are preserved as contract face value fields; `lotSz` remains the quantity step. Bitget `sizeMultiplier` remains the quantity step, not a contract multiplier. Missing contract multipliers stay null. Basic order-sizing completeness is a metadata completeness flag, not proof that a strategy or order is safe to execute.
 
 ## Interpretation limits
 
