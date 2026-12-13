@@ -123,8 +123,16 @@ async def fetch_binance_market_snapshot(
         quality.append(f"candles_invalid: {exc}")
 
     orderbook_metrics = None
+    orderbook_payload = payload.get("orderbook") if isinstance(payload.get("orderbook"), dict) else {}
+    orderbook_levels = {
+        "quantity_unit": "base_asset",
+        "bids": orderbook_payload.get("bids") or [],
+        "asks": orderbook_payload.get("asks") or [],
+        "timestamp_ms": orderbook_payload.get("T") or orderbook_payload.get("E"),
+        "quantity_unit_source": "Binance USD-M futures depth quantities are base-asset quantities.",
+    }
     try:
-        orderbook_metrics = calculate_orderbook_metrics(payload["orderbook"])
+        orderbook_metrics = calculate_orderbook_metrics(orderbook_payload)
     except (KeyError, TypeError, ValueError) as exc:
         quality.append(f"orderbook_invalid: {exc}")
 
@@ -161,6 +169,7 @@ async def fetch_binance_market_snapshot(
             "next_funding_time_ms": int(funding["nextFundingTime"]) if funding.get("nextFundingTime") else None,
         },
         "orderbook": orderbook_metrics,
+        "orderbook_levels": orderbook_levels,
         "candles": candles,
         "quality": {
             "status": "degraded" if quality or errors else "ok",
