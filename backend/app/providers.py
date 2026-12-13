@@ -160,8 +160,45 @@ async def _get_bybit_linear_instruments(client: httpx.AsyncClient) -> list[dict[
     raise ProviderError("Bybit instruments-info pagination exceeded the safety limit")
 
 
-async def fetch_futures_metadata() -> dict[str, list[dict[str, Any]]]:
-    """Read public USDT perpetual instrument metadata from supported exchanges."""
+def _exchange_metadata_rows(exchange: str, payload: Any) -> list[dict[str, Any]]:
+    """Validate a venue's response envelope before accepting instrument rows."""
+    if exchange == "binance":
+        if not isinstance(payload, dict) or not isinstance(payload.get("symbols"), list):
+            raise ProviderError("Binance exchangeInfo returned an unexpected response shape")
+        rows = payload["symbols"]
+    elif exchange == "bybit":
+        if not isinstance(payload, list):
+            raise ProviderError("Bybit instruments-info returned an unexpected response shape")
+        rows = payload
+    elif exchange == "bitget":
+        if not isinstance(payload, dict):
+            raise ProviderError("Bitget contracts returned an unexpected response shape")
+        code = str(payload.get("code", "00000"))
+        if code != "00000":
+            raise ProviderError(f"Bitget contracts API returned code {code}")
+        rows = payload.get("data")
+        if not isinstance(rows, list):
+            raise ProviderError("Bitget contracts response did not contain a data list")
+    elif exchange == "okx":
+        if not isinstance(payload, dict):
+            raise ProviderError("OKX instruments returned an unexpected response shape")
+        code = str(payload.get("code", "0"))
+        if code != "0":
+            raise ProviderError(f"OKX instruments API returned code {code}")
+        rows = payload.get("data")
+        if not isinstance(rows, list):
+            raise ProviderError("OKX instruments response did not contain a data list")
+    else:
+        raise ProviderError(f"Unsupported exchange metadata provider: {exchange}")
+
+    if any(not isinstance(row, dict) for row in rows):
+        raise ProviderError(f"{exchange} returned a non-object instrument row")
+    return rows
+
+
+async def fetch_futures_metadata_with_status(
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, dict[str, Any]]]:
+    """Fetch public exchange metadata and report success/failure separately per venue."""
     timeout = httpx.Timeout(HTTP_TIMEOUT_SECONDS)
     async with httpx.AsyncClient(timeout=timeout, headers={"accept": "application/json"}) as client:
         jobs = {
@@ -174,20 +211,29 @@ async def fetch_futures_metadata() -> dict[str, list[dict[str, Any]]]:
         }
         results = await asyncio.gather(*jobs.values(), return_exceptions=True)
 
-    raw: dict[str, list[dict[str, Any]]] = {}
+    metadata: dict[str, list[dict[str, Any]]] = {}
+    statuses: dict[str, dict[str, Any]] = {}
     for exchange, result in zip(jobs.keys(), results):
-        if isinstance(result, Exception):
-            raw[exchange] = []
-            continue
         try:
-            if exchange == "binance":
-                raw[exchange] = result.get("symbols", [])
-            elif exchange == "bybit":
-                raw[exchange] = result if isinstance(result, list) else []
-            elif exchange == "bitget":
-                raw[exchange] = result.get("data", [])
-            else:
-                raw[exchange] = result.get("data", [])
-        except AttributeError:
-            raw[exchange] = []
-    return raw
+            if isinstance(result, Exception):
+                raise result
+            rows = _exchange_metadata_rows(exchange, result)
+            metadata[exchange] = rows
+            statuses[exchange] = {
+                "status": "ok" if rows else "empty",
+                "instrument_count": len(rows),
+            }
+        except Exception as exc:
+            metadata[exchange] = []
+            statuses[exchange] = {
+                "status": "error",
+                "instrument_count": 0,
+                "error": str(exc)[:300] or type(exc).__name__,
+            }
+    return metadata, statuses
+
+
+async def fetch_futures_metadata() -> dict[str, list[dict[str, Any]]]:
+    """Compatibility wrapper returning metadata while preserving prior call sites."""
+    metadata, _ = await fetch_futures_metadata_with_status()
+    return metadata
