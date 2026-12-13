@@ -21,7 +21,8 @@
         const payload=body.detail;
         if (payload && typeof payload==="object") {
           const reasons=[...(payload.blocking_reasons||[]),...(payload.warnings||[])];
-          detail=[payload.message||("HTTP "+response.status),...reasons].join(" · ");
+          const sample=payload.closed_candle_count==null?"":"Closed candles: "+payload.closed_candle_count;
+          detail=[payload.message||("HTTP "+response.status),sample,...reasons].filter(Boolean).join(" · ");
         } else if (payload) detail=String(payload);
       } catch {}
       throw new Error(detail);
@@ -288,19 +289,68 @@
   }
   function renderAnalysis(payload) {
     const a=payload.analysis||{},ind=a.indicators||{},structure=a.market_structure||{},setup=a.setup_research||{};
+    const macd=ind.macd||{},bb=ind.bollinger_bands||{},adx=ind.adx14||{},volume=ind.volume||{};
+    const quality=payload.data_quality||{},freshness=quality.freshness||{},integrity=quality.integrity||{};
     const metrics=[
-      ["MARKET REGIME",String(a.market_regime||"—").replaceAll("_"," ").toUpperCase(),"Volatility and trend context"],
+      ["MARKET REGIME",String(a.market_regime||"—").replaceAll("_"," ").toUpperCase(),"Trend and volatility context"],
       ["DIRECTIONAL BIAS",String(a.directional_bias||"—").toUpperCase(),"EMA 20 / 50 alignment"],
       ["RSI (14)",ind.rsi14==null?"—":money(ind.rsi14,1),"Momentum diagnostic"],
-      ["ATR (14) %",ind.atr_percent==null?"—":money(ind.atr_percent,3)+"%","Volatility diagnostic"]
+      ["ATR (14) %",ind.atr_percent==null?"—":money(ind.atr_percent,3)+"%","Volatility relative to price"],
+      ["ADX (14)",adx.adx==null?"—":money(adx.adx,1),"Trend strength, not direction"],
+      ["RELATIVE VOLUME",volume.relative_volume==null?"—":money(volume.relative_volume,2)+"x","Versus previous 20 candles"]
     ];
     $("analysisMetrics").innerHTML=metrics.map(([title,value,note])=>'<article class="metric-card"><div class="metric-top"><span>'+esc(title)+'</span></div><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></article>').join("");
-    $("analysisStatus").textContent=(payload.data_quality?.status||"DATA CHECKED").toUpperCase();
+    $("analysisStatus").textContent="READY · "+(payload.analysis_candles_used||a.candles_analyzed||"—")+" CLOSED";
+    const qualityLines=[
+      "DATA QUALITY: "+String(quality.status||"unknown").toUpperCase(),
+      "Analysis eligible: "+(quality.analysis_eligible?"YES":"NO"),
+      "Completed candles used: "+(payload.analysis_candles_used??quality.closed_candle_count??a.candles_analyzed??"—"),
+      "Latest closed candle: "+String(freshness.status||"unknown"),
+      "Candle lag: "+(freshness.lag_intervals==null?"—":freshness.lag_intervals+" intervals"),
+      "Missing intervals: "+(integrity.missing_intervals??"—"),
+      "Invalid OHLCV rows: "+(integrity.invalid_candle_rows??"—")
+    ];
+    $("analysisQuality").textContent=qualityLines.join(" · ");
+
     const formatLevels=(values)=>values&&values.length?values.map(v=>"$"+price(v)).join(" · "):"No confirmed levels";
-    const rows=[["Structure label",String(structure.label||"—").replaceAll("_"," ")],["EMA 20",price(ind.ema20)],["EMA 50",price(ind.ema50)],["Swing highs",formatLevels(structure.recent_swing_highs)],["Swing lows",formatLevels(structure.recent_swing_lows)]];
-    const structureEvents=structure.events||[];
-    structureEvents.forEach(e=>rows.push([String(e.type||"").replaceAll("_"," "),"Level "+price(e.level)]));
-    addAnalysisRows("structurePanel",rows);
+    const structureRows=[
+      ["Structure label",String(structure.label||"—").replaceAll("_"," ")],
+      ["EMA 20 / 50 / 200",[price(ind.ema20),price(ind.ema50),price(ind.ema200)].join(" / ")],
+      ["EMA 20 slope",ind.ema20_slope_percent==null?"—":money(ind.ema20_slope_percent,3)+"% over 5 candles"],
+      ["Price vs EMA 20",ind.price_vs_ema20_percent==null?"—":money(ind.price_vs_ema20_percent,3)+"%"],
+      ["Last swing high",structure.swing_high_bars_ago==null?"—":structure.swing_high_bars_ago+" candles ago"],
+      ["Last swing low",structure.swing_low_bars_ago==null?"—":structure.swing_low_bars_ago+" candles ago"],
+      ["Recent swing highs",formatLevels(structure.recent_swing_highs)],
+      ["Recent swing lows",formatLevels(structure.recent_swing_lows)]
+    ];
+    (structure.events||[]).forEach(e=>structureRows.push([String(e.type||"").replaceAll("_"," "),"$"+price(e.level)+" · "+(e.bars_since_swing??"—")+" bars after swing"]));
+    addAnalysisRows("structurePanel",structureRows);
+
+    addAnalysisRows("indicatorPanel",[
+      ["EMA 20 / 50 / 200",[price(ind.ema20),price(ind.ema50),price(ind.ema200)].join(" / ")],
+      ["MACD line",price(macd.line)],
+      ["MACD signal",price(macd.signal)],
+      ["MACD histogram",price(macd.histogram)],
+      ["Bollinger upper / middle / lower",[price(bb.upper),price(bb.middle),price(bb.lower)].join(" / ")],
+      ["Bollinger bandwidth",bb.width_percent==null?"—":money(bb.width_percent,3)+"%"],
+      ["Bollinger %B",bb.percent_b==null?"—":money(bb.percent_b,3)],
+      ["ADX / +DI / -DI",[price(adx.adx),price(adx.plus_di),price(adx.minus_di)].join(" / ")],
+      ["ATR (14)",price(ind.atr14)],
+      ["Volume SMA 20",compact(volume.sma20)],
+      ["Relative volume",volume.relative_volume==null?"—":money(volume.relative_volume,2)+"x"]
+    ]);
+
+    const candle=a.candle_diagnostics||{};
+    addAnalysisRows("candlePanel",[
+      ["Pattern labels",(candle.patterns||[]).map(x=>String(x).replaceAll("_"," ")).join(", ")||"—"],
+      ["Candle direction",String(candle.direction||"—").toUpperCase()],
+      ["Body / range",candle.body_percent_of_range==null?"—":money(candle.body_percent_of_range,1)+"%"],
+      ["Upper wick / range",candle.upper_wick_percent_of_range==null?"—":money(candle.upper_wick_percent_of_range,1)+"%"],
+      ["Lower wick / range",candle.lower_wick_percent_of_range==null?"—":money(candle.lower_wick_percent_of_range,1)+"%"],
+      ["Range / ATR",candle.range_atr_multiple==null?"—":money(candle.range_atr_multiple,2)+"x"]
+    ]);
+    const candleNote=document.createElement("p");candleNote.className="analysis-reason";candleNote.textContent=candle.note||"Descriptive candle diagnostics only.";$("candlePanel").append(candleNote);
+
     const events=a.liquidity_observations||[];
     const liquidityHost=$("liquidityPanel"); liquidityHost.replaceChildren();
     if(events.length){
@@ -309,18 +359,60 @@
         const title=document.createElement("b");title.textContent=String(e.status||"observation").replaceAll("_"," ");
         const detail=document.createElement("small");detail.textContent=String(e.type||"").replaceAll("_"," ");
         const level=document.createElement("strong");level.textContent="Reference "+price(e.level);
-        card.append(title,detail,level);liquidityHost.append(card);
+        const penetration=document.createElement("small");penetration.textContent="Wick penetration: "+price(e.wick_penetration);
+        card.append(title,detail,level,penetration);liquidityHost.append(card);
       });
-    } else { const empty=document.createElement("p");empty.className="empty-cell";empty.textContent="No confirmed sweep candidate in the latest candle.";liquidityHost.append(empty); }
+    } else { const empty=document.createElement("p");empty.className="empty-cell";empty.textContent="No sweep candidate on the latest completed candle.";liquidityHost.append(empty); }
+
     const pools=a.liquidity_pools||{},zones=a.support_resistance||{},gaps=a.fair_value_gaps||[];
-    addAnalysisRows("zonesPanel",[["Support",formatLevels(zones.support)],["Resistance",formatLevels(zones.resistance)],["Equal highs",formatLevels((pools.equal_highs||[]).map(x=>x.level))],["Equal lows",formatLevels((pools.equal_lows||[]).map(x=>x.level))]]);
-    const gapRows=gaps.slice().reverse().map(g=>[String(g.type||"").toUpperCase()+" FVG",price(g.lower)+" - "+price(g.upper)]);
-    if(!gapRows.length) gapRows.push(["Imbalance","No three-candle gap detected"]);
+    addAnalysisRows("zonesPanel",[
+      ["Support",formatLevels(zones.support)],
+      ["Resistance",formatLevels(zones.resistance)],
+      ["Equal highs",(pools.equal_highs||[]).map(x=>price(x.level)+" ("+x.touches+" touches)").join(" · ")||"None detected"],
+      ["Equal lows",(pools.equal_lows||[]).map(x=>price(x.level)+" ("+x.touches+" touches)").join(" · ")||"None detected"],
+      ["Clustering tolerance",price(pools.tolerance)]
+    ]);
+    const gapRows=gaps.slice().reverse().map(g=>[
+      String(g.type||"").toUpperCase()+" FVG · "+String(g.mitigation_status||"unknown").replaceAll("_"," "),
+      price(g.lower)+" – "+price(g.upper)+" · midpoint "+price(g.midpoint)+" · age "+(g.age_candles??"—")+" candles"
+    ]);
+    if(!gapRows.length) gapRows.push(["Fair-value gaps","No three-candle gap detected"]);
     addAnalysisRows("fvgPanel",gapRows);
-    addAnalysisRows("setupPanel",[["Status",String(setup.status||"not available").replaceAll("_"," ").toUpperCase()],["Side",String(setup.side||"—").toUpperCase()],["Entry",setup.entry_reference==null?"—":price(setup.entry_reference)],["Invalidation",setup.invalidation==null?"—":price(setup.invalidation)],["Target",setup.target_reference==null?"—":price(setup.target_reference)]]);
+
+    const confluence=setup.confluence||a.confluence;
+    const confluenceHost=$("confluencePanel");confluenceHost.replaceChildren();
+    if(confluence){
+      const heading=document.createElement("div");heading.className="analysis-row";
+      const left=document.createElement("span");left.textContent="Aligned factors / conflicts";
+      const right=document.createElement("b");right.textContent=(confluence.aligned_factors??0)+" aligned · "+(confluence.conflicting_factors??0)+" conflict · "+(confluence.available_factors??0)+"/"+(confluence.total_factors??0)+" available";
+      heading.append(left,right);confluenceHost.append(heading);
+      (confluence.factors||[]).forEach(factor=>{
+        const row=document.createElement("div");row.className="confluence-row";
+        const name=document.createElement("b");name.textContent=String(factor.factor||"").replaceAll("_"," ");
+        const evidence=document.createElement("span");evidence.textContent=factor.evidence||"";
+        const state=document.createElement("i");state.className="state "+(factor.state==="aligned"?"state-ready":factor.state==="conflict"?"state-partial":"state-pending");state.textContent=String(factor.state||"unknown").toUpperCase();
+        row.append(name,evidence,state);confluenceHost.append(row);
+      });
+      const note=document.createElement("p");note.className="analysis-reason";note.textContent=confluence.interpretation||"Rule count only; not a calibrated probability or signal.";confluenceHost.append(note);
+    }else{
+      const empty=document.createElement("p");empty.className="empty-cell";empty.textContent="No directional confluence: trend candidate conditions were not present.";confluenceHost.append(empty);
+    }
+
+    addAnalysisRows("setupPanel",[
+      ["Status",String(setup.status||"not available").replaceAll("_"," ").toUpperCase()],
+      ["Side",String(setup.side||"—").toUpperCase()],
+      ["Entry reference",setup.entry_reference==null?"—":price(setup.entry_reference)],
+      ["Invalidation reference",setup.invalidation==null?"—":price(setup.invalidation)],
+      ["Target reference",setup.target_reference==null?"—":price(setup.target_reference)],
+      ["Risk distance",setup.risk_distance==null?"—":price(setup.risk_distance)],
+      ["Risk as % of entry",setup.risk_percent==null?"—":money(setup.risk_percent,3)+"%"],
+      ["Risk in ATR",setup.risk_atr_multiple==null?"—":money(setup.risk_atr_multiple,2)+"x"],
+      ["Reward as % of entry",setup.reward_percent==null?"—":money(setup.reward_percent,3)+"%"],
+      ["Requested R:R",setup.risk_reward==null?"—":"1 : "+setup.risk_reward]
+    ]);
     const reason=document.createElement("p");reason.className="analysis-reason";reason.textContent=setup.reason||"No research setup available.";$("setupPanel").append(reason);
     $("analysisLimitations").textContent=(a.limitations||[]).join(" · ");
-    logActivity("Analysis completed",payload.exchange+" · "+payload.symbol+" · "+payload.interval);
+    logActivity("Analysis completed",payload.exchange+" · "+payload.symbol+" · "+payload.interval+" · "+(payload.analysis_candles_used||a.candles_analyzed)+" closed candles");
   }
   async function runAnalysis() {
     const symbol=$("analysisSymbol").value.trim().toUpperCase(),exchange=$("analysisExchange").value,interval=$("analysisInterval").value,rr=$("analysisRR").value;
