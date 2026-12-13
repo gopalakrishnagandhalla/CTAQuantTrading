@@ -1,3 +1,4 @@
+import math
 import unittest
 
 from app.analysis_engine import analyze_candles
@@ -6,7 +7,7 @@ from app.analysis_engine import analyze_candles
 def make_candles(count=100):
     candles = []
     for i in range(count):
-        close = 100 + i * 0.5
+        close = 100 + i * 0.5 + math.sin(i * 0.7) * 2.0
         candles.append({
             "open": close - 0.2, "high": close + 0.5, "low": close - 0.5,
             "close": close, "volume": 1000, "timestamp_ms": i * 900000,
