@@ -83,6 +83,24 @@ def _closed_interval_end_ms(open_ms: int, interval: str) -> int:
     return open_ms + _INTERVAL_MS[interval]
 
 
+def select_closed_candles(
+    candles: list[Any], interval: str, *, now_ms: int | None = None
+) -> list[dict[str, Any]]:
+    """Return candles whose open time is no later than the latest fully closed interval."""
+    observed_now = int(
+        now_ms if now_ms is not None
+        else datetime.now(timezone.utc).timestamp() * 1000
+    )
+    expected_open = _expected_latest_closed_open(observed_now, interval)
+    if expected_open is None:
+        raise ValueError(f"Unsupported candle interval for closed-candle selection: {interval}")
+    pairs = _valid_candle_pairs(candles)
+    return [
+        candle for stamp, candle in sorted(pairs, key=lambda item: item[0])
+        if stamp <= expected_open
+    ]
+
+
 def _count_missing_months(previous_ms: int, current_ms: int) -> tuple[int, bool]:
     expected = _next_month_start_ms(previous_ms)
     missing = 0
@@ -306,9 +324,12 @@ def assess_snapshot_quality(
     blocking = list(dict.fromkeys(blocking))
     warnings = list(dict.fromkeys(warnings))
     status = "blocked" if blocking else ("warning" if warnings else "ok")
+    closed_candle_count = (
+        sum(1 for stamp, _ in _valid_candle_pairs(candles) if expected_open is not None and stamp <= expected_open)
+    )
     analysis_eligible = (
         not blocking
-        and valid_count >= max(60, minimum_candles)
+        and closed_candle_count >= max(60, minimum_candles)
         and integrity["missing_intervals"] == 0
         and integrity["invalid_candle_rows"] == 0
         and integrity["irregular_spacing"] is False
@@ -319,6 +340,7 @@ def assess_snapshot_quality(
         "analysis_eligible": analysis_eligible,
         "minimum_candles_required": minimum_candles,
         "candle_count": valid_count,
+        "closed_candle_count": closed_candle_count,
         "blocking_reasons": blocking,
         "warnings": warnings,
         "source_errors": source_errors,
