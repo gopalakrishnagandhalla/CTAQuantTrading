@@ -14,6 +14,14 @@ EXCHANGES = ("binance", "bybit", "bitget", "okx")
 
 def _liquidity_score(snapshot: dict[str, Any]) -> dict[str, Any]:
     """Transparent screening heuristic only; not a probability or trade signal."""
+    quality = snapshot.get("quality") or {}
+    if quality.get("status") == "blocked":
+        return {
+            "score": None,
+            "status": "blocked_by_data_quality",
+            "components": {},
+            "reasons": quality.get("blocking_reasons", []),
+        }
     ticker = snapshot.get("ticker") or {}
     book = snapshot.get("orderbook") or {}
     volume = ticker.get("quote_volume_24h_usdt")
@@ -58,7 +66,8 @@ async def compare_exchange_snapshots(symbol: str, interval: str, limit: int, dep
     prices = {
         venue: float(snap["ticker"]["last_price"])
         for venue, snap in snapshots.items()
-        if snap.get("ticker", {}).get("last_price") is not None
+        if (snap.get("quality") or {}).get("status") != "blocked"
+        and snap.get("ticker", {}).get("last_price") is not None
         and float(snap["ticker"]["last_price"]) > 0
     }
     price_dispersion_bps = None
