@@ -28,6 +28,7 @@ INTERVAL_MAP = {
     "6h": ("360", "6H", "6H", "6H"),
     "12h": ("720", "12H", "12H", "12H"),
     "1d": ("D", "1D", "1D", "1D"),
+    "1w": ("W", "1W", "1W", "1W"),
 }
 
 
@@ -114,6 +115,7 @@ async def fetch_exchange_snapshot(exchange: str, symbol: str, interval: str = "1
                 "book": _request(client, base, "/api/v5/market/books", {**inst, "sz": depth_limit}),
                 "oi": _request(client, base, "/api/v5/public/open-interest", {"instType": "SWAP", **inst}),
                 "funding": _request(client, base, "/api/v5/public/funding-rate", inst),
+                "instrument": _request(client, base, "/api/v5/public/instruments", {"instType": "SWAP", **inst}),
             }
         else:
             raise ValueError("Exchange must be bybit, bitget or okx")
@@ -164,11 +166,66 @@ async def fetch_exchange_snapshot(exchange: str, symbol: str, interval: str = "1
     )
     bids = book_data.get("b", book_data.get("bids", [])) if isinstance(book_data, dict) else []
     asks = book_data.get("a", book_data.get("asks", [])) if isinstance(book_data, dict) else []
+    raw_book_timestamp = (
+        book_data.get("ts") if isinstance(book_data, dict) else None
+    )
+    normalized_bids = bids
+    normalized_asks = asks
+    orderbook_unit = "base_asset"
+    unit_source = {
+        "bybit": "Bybit linear contract quantity normalized to base-asset units.",
+        "bitget": "Bitget USDT-FUTURES orderbook quantity as reported by its public market-data API.",
+        "okx": None,
+    }.get(exchange)
+
+    if exchange == "okx":
+        instrument = first("instrument")
+        base_asset = symbol[:-4]
+        ct_val = _float(instrument.get("ctVal"))
+        ct_mult = _float(instrument.get("ctMult"))
+        ct_val_ccy = str(instrument.get("ctValCcy") or "").upper()
+        ct_type = str(instrument.get("ctType") or "").lower()
+        if (
+            ct_val is not None and ct_mult is not None
+            and ct_val > 0 and ct_mult > 0
+            and ct_val_ccy == base_asset and ct_type == "linear"
+        ):
+            base_per_contract = ct_val * ct_mult
+            normalized_bids = [
+                [row[0], _float(row[1]) * base_per_contract]
+                for row in bids if isinstance(row, (list, tuple)) and len(row) >= 2
+                and _float(row[1]) is not None
+            ]
+            normalized_asks = [
+                [row[0], _float(row[1]) * base_per_contract]
+                for row in asks if isinstance(row, (list, tuple)) and len(row) >= 2
+                and _float(row[1]) is not None
+            ]
+            unit_source = (
+                "OKX linear SWAP contracts converted to base units using ctVal × ctMult; "
+                "ctValCcy matches the symbol base asset."
+            )
+        else:
+            orderbook_unit = "contracts_unconverted"
+            unit_source = (
+                "OKX contract quantity cannot be converted safely: missing or incompatible "
+                "ctVal, ctMult, ctValCcy or ctType."
+            )
+            warnings.append("orderbook_quantity_unit_unverified")
+
     orderbook = None
-    try:
-        orderbook = _book_metrics(bids, asks)
-    except (TypeError, ValueError, KeyError) as exc:
-        warnings.append("orderbook_invalid: " + str(exc))
+    if orderbook_unit == "base_asset":
+        try:
+            orderbook = _book_metrics(normalized_bids, normalized_asks)
+        except (TypeError, ValueError, KeyError) as exc:
+            warnings.append("orderbook_invalid: " + str(exc))
+    orderbook_levels = {
+        "quantity_unit": orderbook_unit,
+        "bids": normalized_bids,
+        "asks": normalized_asks,
+        "timestamp_ms": raw_book_timestamp,
+        "quantity_unit_source": unit_source,
+    }
 
     if exchange == "bybit":
         ticker_fields = {
@@ -195,6 +252,8 @@ async def fetch_exchange_snapshot(exchange: str, symbol: str, interval: str = "1
     required = ["ticker", "candles", "book"]
     if exchange in {"bitget", "okx"}:
         required.extend(["oi", "funding"])
+    if exchange == "okx":
+        required.append("instrument")
     missing = [key for key in required if key not in raw]
     if missing:
         warnings.append("missing_sources:" + ",".join(missing))
@@ -221,7 +280,7 @@ async def fetch_exchange_snapshot(exchange: str, symbol: str, interval: str = "1
             "mark_price": mark, "funding_rate": _float(ticker_fields["funding"]),
             "next_funding_time_ms": int(ticker_fields["next_funding"]) if str(ticker_fields["next_funding"] or "").isdigit() else None,
         },
-        "orderbook": orderbook, "candles": candles,
+        "orderbook": orderbook, "orderbook_levels": orderbook_levels, "candles": candles,
         "quality": {
             "status": "degraded" if warnings or errors else "ok",
             "warnings": warnings, "source_errors": errors, "candle_count": len(candles),
