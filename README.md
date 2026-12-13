@@ -4,7 +4,8 @@ Research-first crypto futures intelligence engine. The project is designed to di
 
 ## Current capabilities
 
-- Static dashboard foundation in `web/`.
+- Responsive multi-view web dashboard in `web/` with overview, coin discovery, market data, cross-exchange comparison, system status and API settings.
+- GitHub Pages deployment workflow for the static dashboard.
 - FastAPI backend in `backend/`.
 - CoinGecko market-cap-ranked asset discovery.
 - Public USDT perpetual contract metadata checks for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX swaps.
@@ -26,6 +27,12 @@ uvicorn app.main:app --reload
 ```
 
 Open `http://127.0.0.1:8000/docs`.
+
+## Website
+
+The static dashboard is published from `web/` using GitHub Actions. Expected URL: `https://gopalakrishnagandhalla.github.io/CTAQuantTrading/`. After the Pages workflow deploys, open the website → Settings → enter the separately hosted FastAPI backend URL → Test connection. The dashboard is not connected to a hosted backend until one is deployed and configured.
+
+See [dashboard deployment instructions](docs/DASHBOARD_DEPLOYMENT.md).
 
 ## API endpoints
 
