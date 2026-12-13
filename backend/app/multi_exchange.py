@@ -202,6 +202,9 @@ async def fetch_exchange_snapshot(exchange: str, symbol: str, interval: str = "1
     mark = _float(ticker_fields["mark"])
     oi = _float(ticker_fields["oi"])
     quote_volume = _float(ticker_fields["volume"])
+    if exchange == "okx" and quote_volume is not None and last is not None:
+        # OKX SWAP volCcy24h is base-currency volume; estimate quote turnover.
+        quote_volume = quote_volume * last
     oi_notional = oi * mark if oi is not None and mark is not None else None
 
     return {
