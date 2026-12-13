@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "mode": "research_only",
+  "execution_enabled": false,
+  "discovery": {
+    "providers": ["coingecko", "coinmarketcap"],
+    "deduplicate_by": ["canonical_asset_id", "normalized_symbol"],
+    "require_source_timestamp": true
+  },
+  "asset_exclusions": {
+    "stablecoins": true,
+    "wrapped_assets": true,
+    "leveraged_tokens": true,
+    "up_down_tokens": true,
+    "fiat_pegged_assets": true
+  },
+  "futures_eligibility": {
+    "require_active_perpetual_contract": true,
+    "allowed_quote_assets": ["USDT"],
+    "verify_per_exchange": true
+  },
+  "data_quality": {
+    "reject_stale_data": true,
+    "require_monotonic_timestamps": true,
+    "require_ohlcv_history": true,
+    "reject_missing_required_fields": true
+  },
+  "risk": {
+    "default_risk_per_paper_trade_pct": 0.5,
+    "max_open_paper_positions": 3,
+    "daily_loss_limit_pct": 2.0,
+    "live_trading_allowed": false
+  },
+  "notes": [
+    "These values are initial configurable defaults, not proven profitable parameters.",
+    "Provider and exchange rate limits must be handled dynamically.",
+    "Do not publish signals before independent verification."
+  ]
+}
