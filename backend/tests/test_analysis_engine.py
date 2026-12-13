@@ -15,12 +15,19 @@ def make_candles(count=100):
 
 
 class AnalysisEngineTests(unittest.TestCase):
-    def test_detects_bullish_alignment(self):
+    def test_detects_bullish_alignment_and_candidate_only(self):
         result = analyze_candles(make_candles())
         self.assertEqual(result["directional_bias"], "bullish")
         self.assertEqual(result["market_regime"], "directional_trend")
         self.assertEqual(result["setup_research"]["side"], "long")
         self.assertEqual(result["setup_research"]["status"], "research_candidate_not_a_signal")
+
+    def test_returns_structure_liquidity_and_zone_sections(self):
+        result = analyze_candles(make_candles())
+        self.assertIn("events", result["market_structure"])
+        self.assertIn("equal_highs", result["liquidity_pools"])
+        self.assertIn("support", result["support_resistance"])
+        self.assertIn("fair_value_gaps", result)
 
     def test_requires_minimum_history(self):
         with self.assertRaises(ValueError):
@@ -29,6 +36,12 @@ class AnalysisEngineTests(unittest.TestCase):
     def test_rejects_invalid_rr(self):
         with self.assertRaises(ValueError):
             analyze_candles(make_candles(), 7)
+
+    def test_rejects_inconsistent_ohlc(self):
+        candles = make_candles()
+        candles[-1]["high"] = candles[-1]["close"] - 1
+        with self.assertRaises(ValueError):
+            analyze_candles(candles)
 
     def test_does_not_publish_approved_signal(self):
         result = analyze_candles(make_candles())
