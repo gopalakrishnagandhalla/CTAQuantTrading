@@ -19,6 +19,17 @@ class LiquidityScoreTests(unittest.TestCase):
         self.assertIsNone(result["score"])
         self.assertEqual(result["status"], "insufficient_data")
 
+    def test_data_quality_block_prevents_liquidity_score(self):
+        snap = {
+            "ticker": {"quote_volume_24h_usdt": 1_000_000},
+            "orderbook": {"spread_bps": 2, "bid_depth_notional": 100_000, "ask_depth_notional": 100_000},
+            "quality": {"status": "blocked", "blocking_reasons": ["candle_gaps_detected:2"]},
+        }
+        result = _liquidity_score(snap)
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["status"], "blocked_by_data_quality")
+        self.assertIn("candle_gaps_detected:2", result["reasons"])
+
 
 if __name__ == "__main__":
     unittest.main()
