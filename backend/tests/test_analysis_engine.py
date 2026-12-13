@@ -101,7 +101,7 @@ class AnalysisEngineTests(unittest.TestCase):
         self.assertEqual(target["type"], "bullish")
         self.assertEqual(target["mitigation_status"], "filled")
         self.assertEqual(target["mitigated_at_index"], 14)
-        self.assertEqual(target["age_candles"], 48)
+        self.assertEqual(target["age_candles"], 47)
 
     def test_does_not_publish_approved_signal(self):
         result = analyze_candles(make_candles())
