@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, HTTPException, Query
+
+from .classification import classify_asset
+from .eligibility import verify_contracts
+from .models import Asset
+from .providers import ProviderError, discover_coingecko, fetch_futures_metadata
+
+app = FastAPI(
+    title="CTAQuantTrading API",
+    version="0.1.0",
+    description="Research-only crypto asset discovery and futures eligibility verification.",
+)
+
+
+@app.get("/api/health")
+async def health() -> dict[str, str | bool]:
+    return {
+        "status": "ok",
+        "mode": "research_only",
+        "live_execution": "disabled",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/api/discovery")
+async def discovery(
+    per_page: int = Query(default=100, ge=1, le=250),
+    page: int = Query(default=1, ge=1),
+    include_excluded: bool = False,
+) -> dict:
+    try:
+        raw_assets = await discover_coingecko(per_page=per_page, page=page)
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    assets: list[Asset] = []
+    for item in raw_assets:
+        reasons = classify_asset(item)
+        if reasons and not include_excluded:
+            continue
+        assets.append(Asset(
+            asset_id=str(item.get("id", "")),
+            symbol=str(item.get("symbol", "")).upper(),
+            name=str(item.get("name", "")),
+            market_cap_usd=item.get("market_cap"),
+            volume_24h_usd=item.get("total_volume"),
+            price_usd=item.get("current_price"),
+            market_cap_rank=item.get("market_cap_rank"),
+            excluded=bool(reasons),
+            exclusion_reasons=reasons,
+        ))
+    return {
+        "source": "CoinGecko",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "count": len(assets),
+        "assets": [asset.model_dump() for asset in assets],
+        "notice": "Discovery listing is not proof of futures availability or a trading recommendation.",
+    }
+
+
+@app.get("/api/futures/verify")
+async def futures_verify(symbols: str = Query(..., description="Comma-separated base symbols, e.g. BTC,ETH,SOL")) -> dict:
+    requested = {value.strip().upper() for value in symbols.split(",") if value.strip()}
+    if not requested or len(requested) > 100:
+        raise HTTPException(status_code=400, detail="Provide between 1 and 100 comma-separated symbols.")
+    try:
+        metadata = await fetch_futures_metadata()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Futures metadata request failed: {exc}") from exc
+
+    checks = verify_contracts(metadata, requested)
+    available = sorted({check.base_asset for check in checks if check.eligible})
+    return {
+        "requested_symbols": sorted(requested),
+        "verified_symbols": available,
+        "checks": [check.model_dump() for check in checks],
+        "exchange_data_counts": {name: len(items) for name, items in metadata.items()},
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "notice": "Only public contract metadata is checked. Liquidity, spreads, candles and execution quality are not evaluated.",
+    }
