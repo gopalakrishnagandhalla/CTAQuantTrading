@@ -6,13 +6,15 @@
 - Public perpetual metadata checks for Binance USD-M, Bybit linear, Bitget USDT-FUTURES and OKX swaps.
 - Binance USD-M market snapshot: ticker, OHLCV, open interest, mark/funding data and order-book spread/depth.
 - Bybit, Bitget and OKX public market-data adapters with common candle normalization.
+- Cross-exchange parallel snapshots, last-price dispersion and preliminary transparent liquidity screening heuristic.
 - Unit tests and GitHub Actions test workflow.
 
 ## Current milestone: Multi-exchange market data
-REST snapshots are implemented for four venues. Source-level errors and quality warnings are surfaced. This is not yet a continuous WebSocket ingestion system and cross-exchange contract-size normalization is incomplete.
+REST snapshots are implemented for four venues. A comparison endpoint reports price dispersion and an explicitly unvalidated liquidity heuristic. Source-level errors and quality warnings are surfaced. This is not yet a continuous WebSocket ingestion system and cross-exchange contract-size normalization is incomplete.
 
 ## Next roadmap
 1. Add canonical asset/instrument mapping and contract multiplier normalization.
+2. Add synchronized timestamp checks and persistent historical snapshots.
 2. Add CoinMarketCap discovery as a second provider.
 3. Add WebSocket ingestion, caching, persistence and exchange clock/freshness monitoring.
 4. Add robust liquidity thresholds, spread/depth/slippage screening and cross-exchange divergence checks.
