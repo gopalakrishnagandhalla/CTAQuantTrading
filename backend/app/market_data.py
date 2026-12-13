@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 
 from .config import HTTP_TIMEOUT_SECONDS
+from .quality_engine import assess_snapshot_quality
 
 BASE = "https://fapi.binance.com"
 INTERVAL_SECONDS = {
@@ -147,7 +148,7 @@ async def fetch_binance_market_snapshot(
         last_price = quote_volume = open_interest = mark_price = funding_rate = oi_notional = None
 
     snapshot_time = datetime.now(timezone.utc).isoformat()
-    return {
+    snapshot = {
         "exchange": "binance_usdm", "symbol": symbol, "interval": interval,
         "retrieved_at": snapshot_time, "source_timestamp_ms": now_ms,
         "ticker": {
@@ -168,3 +169,7 @@ async def fetch_binance_market_snapshot(
         },
         "notice": "Public Binance USD-M Futures snapshot. Order-book depth is only the requested visible levels; open-interest notional is an estimate using mark price.",
     }
+    snapshot["quality"] = assess_snapshot_quality(
+        snapshot, now_ms=now_ms, minimum_candles=20
+    )
+    return snapshot
