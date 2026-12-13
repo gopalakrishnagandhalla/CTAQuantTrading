@@ -320,13 +320,20 @@ def assess_snapshot_quality(
         except ValueError:
             warnings.append("snapshot_retrieved_at_unparseable")
 
+    closed_candle_count = sum(
+        1 for stamp, _ in _valid_candle_pairs(candles)
+        if expected_open is not None and stamp <= expected_open
+    )
+    required_analysis_candles = max(60, minimum_candles)
+    if closed_candle_count < required_analysis_candles:
+        blocking.append(
+            f"insufficient_closed_candles:{closed_candle_count}/{required_analysis_candles}"
+        )
+
     # Preserve order while removing duplicate messages from adapter and assessor.
     blocking = list(dict.fromkeys(blocking))
     warnings = list(dict.fromkeys(warnings))
     status = "blocked" if blocking else ("warning" if warnings else "ok")
-    closed_candle_count = (
-        sum(1 for stamp, _ in _valid_candle_pairs(candles) if expected_open is not None and stamp <= expected_open)
-    )
     analysis_eligible = (
         not blocking
         and closed_candle_count >= max(60, minimum_candles)
