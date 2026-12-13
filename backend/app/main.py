@@ -16,6 +16,7 @@ from .market_data import fetch_binance_market_snapshot
 from .multi_exchange import fetch_exchange_snapshot
 from .cross_exchange import compare_exchange_snapshots
 from .storage import get_candle_history, initialize_storage, save_snapshot
+from .quality_engine import assess_snapshot_quality
 from .providers import (
     ProviderError,
     discover_coingecko,
@@ -299,9 +300,19 @@ async def market_analysis(
                 exchange=venue, symbol=symbol, interval=interval,
                 limit=limit, depth_limit=20
             )
-        quality = snapshot.get("quality") or {}
-        if quality.get("status") not in {"ok", "warning", None}:
-            raise ValueError("Market data quality gate did not pass.")
+        # Analysis uses a stricter sample-size gate than a general market snapshot.
+        quality = assess_snapshot_quality(snapshot, minimum_candles=60)
+        if not quality.get("analysis_eligible"):
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": "Analysis blocked by the market data quality gate.",
+                    "blocking_reasons": quality.get("blocking_reasons", []),
+                    "warnings": quality.get("warnings", []),
+                    "freshness": quality.get("freshness", {}),
+                    "integrity": quality.get("integrity", {}),
+                },
+            )
         result = analyze_candles(snapshot.get("candles") or [], risk_reward=risk_reward)
         return {
             "exchange": venue,
@@ -312,6 +323,8 @@ async def market_analysis(
             "analysis": result,
             "execution": {"enabled": False, "signal_approved": False},
         }
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
