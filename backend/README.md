@@ -5,7 +5,7 @@
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
+# Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
@@ -29,6 +29,14 @@ The static dashboard is deployed from the `web/` folder through GitHub Actions. 
 - `GET /api/history/binance/BTCUSDT?interval=15m&limit=500` — read candles collected by this backend.
 
 SQLite storage is initialized at startup. Default file: `data/market_data.sqlite3`; override with `CTA_DB_PATH`. Configure a persistent volume when deploying to hosting with ephemeral local filesystems.
+
+## Provider rate limits and cache behavior
+
+CoinGecko public API requests may be rate-limited. The backend keeps a 5-minute in-process cache per requested market page and permits stale cached data for up to 24 hours when an upstream request fails. Responses include an explicit provider cache status; stale data must not be interpreted as live market data.
+
+The Instrument Registry can still return exchange instrument metadata when CoinGecko identity enrichment is unavailable. In that case, the instrument rows have unmatched canonical identities and the response includes `identity_provider_status` and warnings. Never infer canonical token identity from ticker text alone. Coin Discovery requires a usable CoinGecko response or cache.
+
+An optional CoinGecko Demo API key can be configured on the backend with environment variable `COINGECKO_API_KEY`. On Render, add it under the service's **Environment** settings. Do not commit API keys or expose them in the browser dashboard.
 
 ## Multi-exchange data
 
