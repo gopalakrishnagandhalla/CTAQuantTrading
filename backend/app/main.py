@@ -16,7 +16,7 @@ from .market_data import fetch_binance_market_snapshot
 from .multi_exchange import fetch_exchange_snapshot
 from .cross_exchange import compare_exchange_snapshots
 from .storage import get_candle_history, initialize_storage, save_snapshot
-from .quality_engine import assess_snapshot_quality
+from .quality_engine import assess_snapshot_quality, select_closed_candles
 from .providers import (
     ProviderError,
     discover_coingecko,
@@ -300,8 +300,10 @@ async def market_analysis(
                 exchange=venue, symbol=symbol, interval=interval,
                 limit=limit, depth_limit=20
             )
-        # Analysis uses a stricter sample-size gate than a general market snapshot.
-        quality = assess_snapshot_quality(snapshot, minimum_candles=60)
+        # Analyze only completed candles. The currently forming candle can change
+        # until the interval closes and must not influence a research conclusion.
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        quality = assess_snapshot_quality(snapshot, now_ms=now_ms, minimum_candles=60)
         if not quality.get("analysis_eligible"):
             raise HTTPException(
                 status_code=409,
@@ -311,15 +313,20 @@ async def market_analysis(
                     "warnings": quality.get("warnings", []),
                     "freshness": quality.get("freshness", {}),
                     "integrity": quality.get("integrity", {}),
+                    "closed_candle_count": quality.get("closed_candle_count", 0),
                 },
             )
-        result = analyze_candles(snapshot.get("candles") or [], risk_reward=risk_reward)
+        closed_candles = select_closed_candles(
+            snapshot.get("candles") or [], interval, now_ms=now_ms
+        )
+        result = analyze_candles(closed_candles, risk_reward=risk_reward)
         return {
             "exchange": venue,
             "symbol": snapshot.get("symbol", symbol.upper()),
             "interval": interval,
             "retrieved_at": snapshot.get("retrieved_at"),
             "data_quality": quality,
+            "analysis_candles_used": len(closed_candles),
             "analysis": result,
             "execution": {"enabled": False, "signal_approved": False},
         }
