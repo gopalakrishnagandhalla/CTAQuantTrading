@@ -103,6 +103,60 @@ class AnalysisQualityGateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(primary_call.args[0]), 60)
         self.assertNotEqual(primary_call.args[0][-1]["timestamp_ms"], snapshots["15m"]["candles"][-1]["timestamp_ms"])
 
+    async def test_analysis_combines_mtf_liquidity_funding_and_verifier(self):
+        snapshots = {
+            timeframe: make_snapshot(timeframe)
+            for timeframe in ("5m", "15m", "1h")
+        }
+
+        async def fetch_snapshot(symbol, interval, limit, depth_limit):
+            return snapshots[interval]
+
+        research_result = {
+            "market_regime": "directional_trend",
+            "directional_bias": "bullish",
+            "latest_close": 101.0,
+            "market_structure": {"label": "HH_HL"},
+            "indicators": {"rsi14": 60.0, "adx14": {"adx": 25.0}},
+            "setup_research": {
+                "status": "research_candidate_not_a_signal",
+                "side": "long",
+                "entry_reference": 101.0,
+                "invalidation": 99.0,
+                "target_reference": 107.0,
+                "risk_reward": 3.0,
+                "confluence": {
+                    "aligned_factors": 4,
+                    "conflicting_factors": 0,
+                    "available_factors": 6,
+                },
+            },
+        }
+        with (
+            patch.object(main, "datetime", FrozenDateTime),
+            patch.object(main, "fetch_binance_market_snapshot", new=AsyncMock(side_effect=fetch_snapshot)),
+            patch.object(main, "analyze_candles", return_value=research_result),
+        ):
+            result = await main.market_analysis(
+                exchange="binance", symbol="BTCUSDT", interval="15m",
+                limit=200, risk_reward=3.0,
+                test_notional_usdt=1000.0,
+                max_spread_bps=20.0,
+                max_slippage_bps=10.0,
+                min_visible_depth_usdt=5000.0,
+                max_adverse_funding_bps=5.0,
+            )
+
+        self.assertTrue(result["multi_timeframe_confirmation"]["confirmed_for_research"])
+        self.assertEqual(result["liquidity_and_slippage"]["status"], "pass")
+        self.assertEqual(result["funding_confirmation"]["status"], "pass")
+        self.assertEqual(
+            result["independent_verification"]["status"],
+            "research_filters_passed_not_a_signal",
+        )
+        self.assertFalse(result["independent_verification"]["signal_approved"])
+        self.assertFalse(result["execution"]["enabled"])
+
     async def test_analysis_returns_409_when_candle_sample_is_too_small(self):
         snapshot = make_snapshot("15m", count=59)
         with (
