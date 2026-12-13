@@ -9,6 +9,7 @@ from .eligibility import verify_contracts
 from .models import Asset
 from .market_data import fetch_binance_market_snapshot
 from .multi_exchange import fetch_exchange_snapshot
+from .cross_exchange import compare_exchange_snapshots
 from .providers import ProviderError, discover_coingecko, fetch_futures_metadata
 
 app = FastAPI(
@@ -122,3 +123,20 @@ async def multi_exchange_market(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Market data request failed: {exc}") from exc
+
+
+@app.get("/api/market/compare/{symbol}")
+async def compare_market(
+    symbol: str,
+    interval: str = Query(default="15m"),
+    limit: int = Query(default=200, ge=20, le=1000),
+    depth_limit: int = Query(default=20, ge=5, le=100),
+) -> dict:
+    try:
+        return await compare_exchange_snapshots(
+            symbol=symbol, interval=interval, limit=limit, depth_limit=depth_limit
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Cross-exchange comparison failed: {exc}") from exc
