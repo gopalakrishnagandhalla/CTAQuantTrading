@@ -9,7 +9,7 @@ Research-first crypto futures intelligence engine. The project is designed to di
 - CoinGecko market-cap-ranked asset discovery.
 - Public USDT perpetual contract metadata checks for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX swaps.
 - Initial asset exclusion reasons for likely stablecoins, wrapped assets and leveraged/directional tokens.
-- First normalized Binance USDⓈ-M market snapshot: OHLCV candles, 24-hour ticker, open interest, mark/funding data and order-book spread/depth metrics.
+- Normalized public market snapshots for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX USDT swaps: OHLCV candles, ticker, derivatives data where available, and order-book spread/depth metrics.
 - Unit tests and GitHub Actions CI workflow.
 
 ## Run locally
@@ -31,12 +31,15 @@ Open `http://127.0.0.1:8000/docs`.
 - `GET /api/discovery?per_page=100&page=1`
 - `GET /api/futures/verify?symbols=BTC,ETH,SOL`
 - `GET /api/market/binance/BTCUSDT?interval=15m&limit=200&depth_limit=20`
+- `GET /api/market/bybit/BTCUSDT?interval=15m&limit=200&depth_limit=20`
+- `GET /api/market/bitget/BTCUSDT?interval=15m&limit=200&depth_limit=20`
+- `GET /api/market/okx/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 
 ## Accuracy and safety boundaries
 
 - Research-only: live order execution is not implemented.
 - CoinGecko discovery is implemented; CoinMarketCap is planned but not connected.
-- Binance is the first normalized market-data adapter; other exchange data adapters and WebSocket ingestion are pending.
+- Four REST market-data adapters are implemented; WebSocket ingestion, persistent history and full contract-multiplier normalization are pending.
 - Futures metadata checks do not establish liquidity or a valid trade setup.
 - Order-book depth covers only the requested visible levels; it is not guaranteed executable liquidity.
 - Open-interest notional is an estimate using mark price.
