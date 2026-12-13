@@ -60,6 +60,8 @@ Ordinary market snapshots require at least 20 candles. The Analysis endpoint app
 
 The assessment is performed on each requested REST snapshot. It is not a continuous feed, does not prove exchange clock synchronization, and does not replace WebSocket freshness monitoring or historical backfill.
 
+The cross-exchange comparison excludes snapshots with `quality.status = "blocked"` from price-dispersion aggregation and returns no liquidity-screen score for those venues. A delayed or incomplete source must remain visible as a quality warning rather than being silently treated as reliable comparison input.
+
 ## Multi-exchange data
 
 The Bybit, Bitget and OKX adapters fetch public linear/swap market data and normalize candle records to a common UTC OHLCV structure. The response includes ticker, candles, order-book spread/depth, and derivatives fields where available. Individual source failures are returned under `quality.source_errors`; missing data is not fabricated. The Bybit linear instrument metadata loader follows `nextPageCursor` until all available pages are read.
