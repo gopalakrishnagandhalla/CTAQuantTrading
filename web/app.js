@@ -178,6 +178,16 @@
   }
   $("loadMarket").addEventListener("click",loadMarket);
 
+  function addAnalysisRows(hostId, rows) {
+    const host=$(hostId);
+    host.replaceChildren();
+    rows.forEach(([label,value])=>{
+      const row=document.createElement("div"); row.className="analysis-row";
+      const left=document.createElement("span"); left.textContent=label;
+      const right=document.createElement("b"); right.textContent=value;
+      row.append(left,right); host.append(row);
+    });
+  }
   function renderAnalysis(payload) {
     const a=payload.analysis||{},ind=a.indicators||{},structure=a.market_structure||{},setup=a.setup_research||{};
     const metrics=[
@@ -190,199 +200,27 @@
     $("analysisStatus").textContent=(payload.data_quality?.status||"DATA CHECKED").toUpperCase();
     const formatLevels=(values)=>values&&values.length?values.map(v=>"$"+price(v)).join(" · "):"No confirmed levels";
     const rows=[["Structure label",String(structure.label||"—").replaceAll("_"," ")],["EMA 20",price(ind.ema20)],["EMA 50",price(ind.ema50)],["Swing highs",formatLevels(structure.recent_swing_highs)],["Swing lows",formatLevels(structure.recent_swing_lows)]];
-    $("structurePanel").innerHTML=rows.map(([label,value])=>'<div class="analysis-row"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>').join("");
     const structureEvents=structure.events||[];
-    if(structureEvents.length) {
-      $("structurePanel").innerHTML+=structureEvents.map(e=>'<div class="analysis-row"><span>'+esc(String(e.type||"").replaceAll("_"," "))+'</span><b>
-
-  function renderCompare(data) {
-    state.compare=data;const venues=data.venues||{},entries=Object.entries(venues);
-    $("compareSummary").innerHTML=[
-      ["VENUES RECEIVED",entries.length+"/4"],
-      ["PRICE DISPERSION",data.cross_exchange?.price_dispersion_bps==null?"—":money(data.cross_exchange.price_dispersion_bps,2)+" bps"],
-      ["BEST OBSERVED SPREAD",entries.reduce((best,[,v])=>v.spread_bps!=null&&(best==null||v.spread_bps<best)?v.spread_bps:best,null)==null?"—":money(entries.reduce((best,[,v])=>v.spread_bps!=null&&(best==null||v.spread_bps<best)?v.spread_bps:best,null),2)+" bps"]
-    ].map(([a,b])=>'<div class="summary-card card"><small>'+a+'</small><b>'+b+'</b></div>').join("");
-    $("compareRows").innerHTML=entries.length?entries.map(([venue,v])=>{
-      const depth=v.visible_depth_notional;
-      return '<tr><td><b>'+labels[venue]+'</b></td><td>$'+price(v.last_price)+'</td><td>$'+compact(v.quote_volume_24h_usdt)+'</td><td>'+(v.spread_bps==null?"—":money(v.spread_bps,2)+" bps")+'</td><td>'+(depth==null?"—":"$"+compact(depth))+'</td><td>'+(v.liquidity_screen?.score==null?"—":money(v.liquidity_screen.score,1)+"/100")+'</td><td><span class="state '+(v.quality?.status==="ok"?"state-ready":"state-partial")+'">'+esc((v.quality?.status||"unknown").toUpperCase())+'</span></td></tr>';
-    }).join(""):'<tr><td colspan="7" class="empty-cell">No venue data returned.</td></tr>';
-    if(Object.keys(data.venue_errors||{}).length) toast("Some exchanges failed: "+Object.keys(data.venue_errors).join(", "));
-    logActivity("Exchange comparison complete",entries.length+" venues returned");
-  }
-  async function loadCompare() {
-    const symbol=$("compareSymbol").value.trim().toUpperCase(),interval=$("compareInterval").value;
-    if(!/^[A-Z0-9]{3,24}$/.test(symbol)){toast("Enter a valid symbol such as BTCUSDT.");return;}
-    $("compareRows").innerHTML='<tr><td colspan="7" class="empty-cell">Querying exchanges in parallel…</td></tr>';
-    try {const data=await request("/api/market/compare/"+encodeURIComponent(symbol)+"?"+new URLSearchParams({interval,limit:"100",depth_limit:"20"}));renderCompare(data);}
-    catch(err){$("compareRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+esc(err.message)+'</td></tr>';toast(err.message);}
-  }
-  $("loadCompare").addEventListener("click",loadCompare);
-
-  $("saveApi").addEventListener("click",()=>{
-    let value=$("apiBase").value.trim().replace(/\/$/,"");
-    if(value && !/^https?:\/\//i.test(value)){toast("API URL must start with http:// or https://");return;}
-    state.apiBase=value;localStorage.setItem("ctaq_api_base",value);
-    $("settingsFeedback").textContent=value?"Saved in this browser: "+value:"API URL cleared.";
-    setApiStatus(false,value?"Not tested":"API not connected");toast("API connection setting saved.");
-  });
-  $("testApi").addEventListener("click",async()=>{
-    const value=$("apiBase").value.trim().replace(/\/$/,"");
-    if(value){state.apiBase=value;localStorage.setItem("ctaq_api_base",value);}
-    const ok=await checkHealth();
-    $("settingsFeedback").textContent=ok?"Connection successful. Backend is reachable.":"Connection failed. Check URL, hosting and CORS settings.";
-  });
-
-  async function init() {
-    $("apiBase").value=state.apiBase;
-    if(state.apiBase){const ok=await checkHealth(true);if(ok){loadDiscovery();refreshOverview();}}
-    drawEmptyChart();
-  }
-  init();
-})();+price(e.level)+'</b></div>').join("");
-    }
+    structureEvents.forEach(e=>rows.push([String(e.type||"").replaceAll("_"," "),"Level "+price(e.level)]));
+    addAnalysisRows("structurePanel",rows);
     const events=a.liquidity_observations||[];
-    $("liquidityPanel").innerHTML=events.length?events.map(e=>'<div class="analysis-event"><b>'+esc(String(e.status||"observation").replaceAll("_"," "))+'</b><small>'+esc(String(e.type||"").replaceAll("_"," "))+'</small><strong>
-
-  function renderCompare(data) {
-    state.compare=data;const venues=data.venues||{},entries=Object.entries(venues);
-    $("compareSummary").innerHTML=[
-      ["VENUES RECEIVED",entries.length+"/4"],
-      ["PRICE DISPERSION",data.cross_exchange?.price_dispersion_bps==null?"—":money(data.cross_exchange.price_dispersion_bps,2)+" bps"],
-      ["BEST OBSERVED SPREAD",entries.reduce((best,[,v])=>v.spread_bps!=null&&(best==null||v.spread_bps<best)?v.spread_bps:best,null)==null?"—":money(entries.reduce((best,[,v])=>v.spread_bps!=null&&(best==null||v.spread_bps<best)?v.spread_bps:best,null),2)+" bps"]
-    ].map(([a,b])=>'<div class="summary-card card"><small>'+a+'</small><b>'+b+'</b></div>').join("");
-    $("compareRows").innerHTML=entries.length?entries.map(([venue,v])=>{
-      const depth=v.visible_depth_notional;
-      return '<tr><td><b>'+labels[venue]+'</b></td><td>$'+price(v.last_price)+'</td><td>$'+compact(v.quote_volume_24h_usdt)+'</td><td>'+(v.spread_bps==null?"—":money(v.spread_bps,2)+" bps")+'</td><td>'+(depth==null?"—":"$"+compact(depth))+'</td><td>'+(v.liquidity_screen?.score==null?"—":money(v.liquidity_screen.score,1)+"/100")+'</td><td><span class="state '+(v.quality?.status==="ok"?"state-ready":"state-partial")+'">'+esc((v.quality?.status||"unknown").toUpperCase())+'</span></td></tr>';
-    }).join(""):'<tr><td colspan="7" class="empty-cell">No venue data returned.</td></tr>';
-    if(Object.keys(data.venue_errors||{}).length) toast("Some exchanges failed: "+Object.keys(data.venue_errors).join(", "));
-    logActivity("Exchange comparison complete",entries.length+" venues returned");
-  }
-  async function loadCompare() {
-    const symbol=$("compareSymbol").value.trim().toUpperCase(),interval=$("compareInterval").value;
-    if(!/^[A-Z0-9]{3,24}$/.test(symbol)){toast("Enter a valid symbol such as BTCUSDT.");return;}
-    $("compareRows").innerHTML='<tr><td colspan="7" class="empty-cell">Querying exchanges in parallel…</td></tr>';
-    try {const data=await request("/api/market/compare/"+encodeURIComponent(symbol)+"?"+new URLSearchParams({interval,limit:"100",depth_limit:"20"}));renderCompare(data);}
-    catch(err){$("compareRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+esc(err.message)+'</td></tr>';toast(err.message);}
-  }
-  $("loadCompare").addEventListener("click",loadCompare);
-
-  $("saveApi").addEventListener("click",()=>{
-    let value=$("apiBase").value.trim().replace(/\/$/,"");
-    if(value && !/^https?:\/\//i.test(value)){toast("API URL must start with http:// or https://");return;}
-    state.apiBase=value;localStorage.setItem("ctaq_api_base",value);
-    $("settingsFeedback").textContent=value?"Saved in this browser: "+value:"API URL cleared.";
-    setApiStatus(false,value?"Not tested":"API not connected");toast("API connection setting saved.");
-  });
-  $("testApi").addEventListener("click",async()=>{
-    const value=$("apiBase").value.trim().replace(/\/$/,"");
-    if(value){state.apiBase=value;localStorage.setItem("ctaq_api_base",value);}
-    const ok=await checkHealth();
-    $("settingsFeedback").textContent=ok?"Connection successful. Backend is reachable.":"Connection failed. Check URL, hosting and CORS settings.";
-  });
-
-  async function init() {
-    $("apiBase").value=state.apiBase;
-    if(state.apiBase){const ok=await checkHealth(true);if(ok){loadDiscovery();refreshOverview();}}
-    drawEmptyChart();
-  }
-  init();
-})();+price(e.level)+'</strong></div>').join(""):'<p class="empty-cell">No confirmed sweep candidate in the latest candle.</p>';
+    const liquidityHost=$("liquidityPanel"); liquidityHost.replaceChildren();
+    if(events.length){
+      events.forEach(e=>{
+        const card=document.createElement("div");card.className="analysis-event";
+        const title=document.createElement("b");title.textContent=String(e.status||"observation").replaceAll("_"," ");
+        const detail=document.createElement("small");detail.textContent=String(e.type||"").replaceAll("_"," ");
+        const level=document.createElement("strong");level.textContent="Reference "+price(e.level);
+        card.append(title,detail,level);liquidityHost.append(card);
+      });
+    } else { const empty=document.createElement("p");empty.className="empty-cell";empty.textContent="No confirmed sweep candidate in the latest candle.";liquidityHost.append(empty); }
     const pools=a.liquidity_pools||{},zones=a.support_resistance||{},gaps=a.fair_value_gaps||[];
-    const zoneRows=[["Support",formatLevels(zones.support)],["Resistance",formatLevels(zones.resistance)],["Equal highs",formatLevels((pools.equal_highs||[]).map(x=>x.level))],["Equal lows",formatLevels((pools.equal_lows||[]).map(x=>x.level))]];
-    $("zonesPanel").innerHTML=zoneRows.map(([label,value])=>'<div class="analysis-row"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>').join("");
-    $("fvgPanel").innerHTML=gaps.length?gaps.slice().reverse().map(g=>'<div class="analysis-row"><span>'+esc(String(g.type||"").toUpperCase())+' FVG</span><b>
-
-  function renderCompare(data) {
-    state.compare=data;const venues=data.venues||{},entries=Object.entries(venues);
-    $("compareSummary").innerHTML=[
-      ["VENUES RECEIVED",entries.length+"/4"],
-      ["PRICE DISPERSION",data.cross_exchange?.price_dispersion_bps==null?"—":money(data.cross_exchange.price_dispersion_bps,2)+" bps"],
-      ["BEST OBSERVED SPREAD",entries.reduce((best,[,v])=>v.spread_bps!=null&&(best==null||v.spread_bps<best)?v.spread_bps:best,null)==null?"—":money(entries.reduce((best,[,v])=>v.spread_bps!=null&&(best==null||v.spread_bps<best)?v.spread_bps:best,null),2)+" bps"]
-    ].map(([a,b])=>'<div class="summary-card card"><small>'+a+'</small><b>'+b+'</b></div>').join("");
-    $("compareRows").innerHTML=entries.length?entries.map(([venue,v])=>{
-      const depth=v.visible_depth_notional;
-      return '<tr><td><b>'+labels[venue]+'</b></td><td>$'+price(v.last_price)+'</td><td>$'+compact(v.quote_volume_24h_usdt)+'</td><td>'+(v.spread_bps==null?"—":money(v.spread_bps,2)+" bps")+'</td><td>'+(depth==null?"—":"$"+compact(depth))+'</td><td>'+(v.liquidity_screen?.score==null?"—":money(v.liquidity_screen.score,1)+"/100")+'</td><td><span class="state '+(v.quality?.status==="ok"?"state-ready":"state-partial")+'">'+esc((v.quality?.status||"unknown").toUpperCase())+'</span></td></tr>';
-    }).join(""):'<tr><td colspan="7" class="empty-cell">No venue data returned.</td></tr>';
-    if(Object.keys(data.venue_errors||{}).length) toast("Some exchanges failed: "+Object.keys(data.venue_errors).join(", "));
-    logActivity("Exchange comparison complete",entries.length+" venues returned");
-  }
-  async function loadCompare() {
-    const symbol=$("compareSymbol").value.trim().toUpperCase(),interval=$("compareInterval").value;
-    if(!/^[A-Z0-9]{3,24}$/.test(symbol)){toast("Enter a valid symbol such as BTCUSDT.");return;}
-    $("compareRows").innerHTML='<tr><td colspan="7" class="empty-cell">Querying exchanges in parallel…</td></tr>';
-    try {const data=await request("/api/market/compare/"+encodeURIComponent(symbol)+"?"+new URLSearchParams({interval,limit:"100",depth_limit:"20"}));renderCompare(data);}
-    catch(err){$("compareRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+esc(err.message)+'</td></tr>';toast(err.message);}
-  }
-  $("loadCompare").addEventListener("click",loadCompare);
-
-  $("saveApi").addEventListener("click",()=>{
-    let value=$("apiBase").value.trim().replace(/\/$/,"");
-    if(value && !/^https?:\/\//i.test(value)){toast("API URL must start with http:// or https://");return;}
-    state.apiBase=value;localStorage.setItem("ctaq_api_base",value);
-    $("settingsFeedback").textContent=value?"Saved in this browser: "+value:"API URL cleared.";
-    setApiStatus(false,value?"Not tested":"API not connected");toast("API connection setting saved.");
-  });
-  $("testApi").addEventListener("click",async()=>{
-    const value=$("apiBase").value.trim().replace(/\/$/,"");
-    if(value){state.apiBase=value;localStorage.setItem("ctaq_api_base",value);}
-    const ok=await checkHealth();
-    $("settingsFeedback").textContent=ok?"Connection successful. Backend is reachable.":"Connection failed. Check URL, hosting and CORS settings.";
-  });
-
-  async function init() {
-    $("apiBase").value=state.apiBase;
-    if(state.apiBase){const ok=await checkHealth(true);if(ok){loadDiscovery();refreshOverview();}}
-    drawEmptyChart();
-  }
-  init();
-})();+price(g.lower)+' – 
-
-  function renderCompare(data) {
-    state.compare=data;const venues=data.venues||{},entries=Object.entries(venues);
-    $("compareSummary").innerHTML=[
-      ["VENUES RECEIVED",entries.length+"/4"],
-      ["PRICE DISPERSION",data.cross_exchange?.price_dispersion_bps==null?"—":money(data.cross_exchange.price_dispersion_bps,2)+" bps"],
-      ["BEST OBSERVED SPREAD",entries.reduce((best,[,v])=>v.spread_bps!=null&&(best==null||v.spread_bps<best)?v.spread_bps:best,null)==null?"—":money(entries.reduce((best,[,v])=>v.spread_bps!=null&&(best==null||v.spread_bps<best)?v.spread_bps:best,null),2)+" bps"]
-    ].map(([a,b])=>'<div class="summary-card card"><small>'+a+'</small><b>'+b+'</b></div>').join("");
-    $("compareRows").innerHTML=entries.length?entries.map(([venue,v])=>{
-      const depth=v.visible_depth_notional;
-      return '<tr><td><b>'+labels[venue]+'</b></td><td>$'+price(v.last_price)+'</td><td>$'+compact(v.quote_volume_24h_usdt)+'</td><td>'+(v.spread_bps==null?"—":money(v.spread_bps,2)+" bps")+'</td><td>'+(depth==null?"—":"$"+compact(depth))+'</td><td>'+(v.liquidity_screen?.score==null?"—":money(v.liquidity_screen.score,1)+"/100")+'</td><td><span class="state '+(v.quality?.status==="ok"?"state-ready":"state-partial")+'">'+esc((v.quality?.status||"unknown").toUpperCase())+'</span></td></tr>';
-    }).join(""):'<tr><td colspan="7" class="empty-cell">No venue data returned.</td></tr>';
-    if(Object.keys(data.venue_errors||{}).length) toast("Some exchanges failed: "+Object.keys(data.venue_errors).join(", "));
-    logActivity("Exchange comparison complete",entries.length+" venues returned");
-  }
-  async function loadCompare() {
-    const symbol=$("compareSymbol").value.trim().toUpperCase(),interval=$("compareInterval").value;
-    if(!/^[A-Z0-9]{3,24}$/.test(symbol)){toast("Enter a valid symbol such as BTCUSDT.");return;}
-    $("compareRows").innerHTML='<tr><td colspan="7" class="empty-cell">Querying exchanges in parallel…</td></tr>';
-    try {const data=await request("/api/market/compare/"+encodeURIComponent(symbol)+"?"+new URLSearchParams({interval,limit:"100",depth_limit:"20"}));renderCompare(data);}
-    catch(err){$("compareRows").innerHTML='<tr><td colspan="7" class="empty-cell">'+esc(err.message)+'</td></tr>';toast(err.message);}
-  }
-  $("loadCompare").addEventListener("click",loadCompare);
-
-  $("saveApi").addEventListener("click",()=>{
-    let value=$("apiBase").value.trim().replace(/\/$/,"");
-    if(value && !/^https?:\/\//i.test(value)){toast("API URL must start with http:// or https://");return;}
-    state.apiBase=value;localStorage.setItem("ctaq_api_base",value);
-    $("settingsFeedback").textContent=value?"Saved in this browser: "+value:"API URL cleared.";
-    setApiStatus(false,value?"Not tested":"API not connected");toast("API connection setting saved.");
-  });
-  $("testApi").addEventListener("click",async()=>{
-    const value=$("apiBase").value.trim().replace(/\/$/,"");
-    if(value){state.apiBase=value;localStorage.setItem("ctaq_api_base",value);}
-    const ok=await checkHealth();
-    $("settingsFeedback").textContent=ok?"Connection successful. Backend is reachable.":"Connection failed. Check URL, hosting and CORS settings.";
-  });
-
-  async function init() {
-    $("apiBase").value=state.apiBase;
-    if(state.apiBase){const ok=await checkHealth(true);if(ok){loadDiscovery();refreshOverview();}}
-    drawEmptyChart();
-  }
-  init();
-})();+price(g.upper)+'</b></div>').join(""):'<p class="empty-cell">No three-candle imbalance detected in the analyzed window.</p>';
-    const setupRows=[["Status",String(setup.status||"not available").replaceAll("_"," ").toUpperCase()],["Side",String(setup.side||"—").toUpperCase()],["Entry",setup.entry_reference==null?"—":"$"+price(setup.entry_reference)],["Invalidation",setup.invalidation==null?"—":"$"+price(setup.invalidation)],["Target",setup.target_reference==null?"—":"$"+price(setup.target_reference)]];
-    $("setupPanel").innerHTML=setupRows.map(([label,value])=>'<div class="analysis-row"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>').join("")+'<p class="analysis-reason">'+esc(setup.reason||"No research setup available.")+'</p>';
+    addAnalysisRows("zonesPanel",[["Support",formatLevels(zones.support)],["Resistance",formatLevels(zones.resistance)],["Equal highs",formatLevels((pools.equal_highs||[]).map(x=>x.level))],["Equal lows",formatLevels((pools.equal_lows||[]).map(x=>x.level))]]);
+    const gapRows=gaps.slice().reverse().map(g=>[String(g.type||"").toUpperCase()+" FVG",price(g.lower)+" - "+price(g.upper)]);
+    if(!gapRows.length) gapRows.push(["Imbalance","No three-candle gap detected"]);
+    addAnalysisRows("fvgPanel",gapRows);
+    addAnalysisRows("setupPanel",[["Status",String(setup.status||"not available").replaceAll("_"," ").toUpperCase()],["Side",String(setup.side||"—").toUpperCase()],["Entry",setup.entry_reference==null?"—":price(setup.entry_reference)],["Invalidation",setup.invalidation==null?"—":price(setup.invalidation)],["Target",setup.target_reference==null?"—":price(setup.target_reference)]]);
+    const reason=document.createElement("p");reason.className="analysis-reason";reason.textContent=setup.reason||"No research setup available.";$("setupPanel").append(reason);
     $("analysisLimitations").textContent=(a.limitations||[]).join(" · ");
     logActivity("Analysis completed",payload.exchange+" · "+payload.symbol+" · "+payload.interval);
   }
