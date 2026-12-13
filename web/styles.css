@@ -16,3 +16,12 @@
 .analysis-setup{margin-top:18px}
 .analysis-reason{margin:14px 4px 5px;padding:12px;background:#0b1e2c;border-left:2px solid var(--amber);color:var(--muted);font-size:11px}
 @media(max-width:900px){.analysis-layout{grid-template-columns:1fr}}
+
+/* Analysis Lab v3 diagnostics */
+.confluence-row{display:grid;grid-template-columns:minmax(110px,.7fr) minmax(0,2fr) auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.confluence-row:last-of-type{border-bottom:0}
+.confluence-row b{font-size:10px;color:var(--text);text-transform:capitalize}
+.confluence-row span{font-size:10px;line-height:1.5;color:var(--muted)}
+.confluence-row i{font-style:normal}
+#analysisQuality{margin:0 0 14px;line-height:1.8}
+@media(max-width:700px){.confluence-row{grid-template-columns:1fr auto}.confluence-row span{grid-column:1 / -1;grid-row:2}.confluence-row i{grid-column:2;grid-row:1}}
