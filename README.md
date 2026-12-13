@@ -12,7 +12,10 @@ Research-first crypto futures intelligence engine. The project is designed to di
 - Initial asset exclusion reasons for likely stablecoins, wrapped assets and leveraged/directional tokens.
 - Normalized public market snapshots for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX USDT swaps: OHLCV candles, ticker, derivatives data where available, and order-book spread/depth metrics.
 - Cross-exchange snapshot comparison, price dispersion and preliminary transparent liquidity screening heuristic.
-- Local SQLite persistence for snapshots and candle history.
+- Local SQLite persistence for snapshots and candle history in development; free-host deployments use explicitly temporary storage.
+- Canonical asset and instrument registry with conservative ticker matching and normalized exchange-specific order-spec fields.
+- Analysis Lab diagnostics: EMA, RSI, ATR, trend regime, swing structure, BOS/CHOCH candidates, liquidity pools, support/resistance and FVG observations.
+- Render Blueprint for a free-tier FastAPI demo backend deployment.
 - Unit tests and GitHub Actions CI workflow.
 
 ## Run locally
@@ -30,9 +33,9 @@ Open `http://127.0.0.1:8000/docs`.
 
 ## Website
 
-The static dashboard is published from `web/` using GitHub Actions. Expected URL: `https://gopalakrishnagandhalla.github.io/CTAQuantTrading/`. After the Pages workflow deploys, open the website → Settings → enter the separately hosted FastAPI backend URL → Test connection. The dashboard is not connected to a hosted backend until one is deployed and configured.
+The static dashboard is published from `web/` using GitHub Actions. Expected URL: `https://gopalakrishnagandhalla.github.io/CTAQuantTrading/`. After the Pages workflow deploys, open the website → Settings → enter the separately hosted FastAPI backend URL → Test connection. The dashboard is not connected to a hosted backend until one is deployed and configured. Use the Render Blueprint for an optional free demo deployment; it is not production-safe and its SQLite data is temporary.
 
-See [dashboard deployment instructions](docs/DASHBOARD_DEPLOYMENT.md).
+See [dashboard deployment instructions](docs/DASHBOARD_DEPLOYMENT.md) and [Render backend deployment instructions](docs/BACKEND_DEPLOYMENT_RENDER.md).
 
 ## API endpoints
 
@@ -49,6 +52,7 @@ See [dashboard deployment instructions](docs/DASHBOARD_DEPLOYMENT.md).
 
 - Research-only: live order execution is not implemented.
 - CoinGecko discovery is implemented; CoinMarketCap is planned but not connected.
+- Instrument Mapping exposes conservative identity mapping and venue-specific sizing metadata; ambiguous ticker matches are not auto-resolved.
 - Four REST market-data adapters, preliminary cross-exchange liquidity comparison and local SQLite candle persistence are implemented; WebSocket ingestion, synchronized snapshots and full contract-multiplier normalization are pending.
 - Futures metadata checks do not establish liquidity or a valid trade setup.
 - Order-book depth covers only the requested visible levels; it is not guaranteed executable liquidity.
