@@ -8,6 +8,7 @@ from .classification import classify_asset
 from .eligibility import verify_contracts
 from .models import Asset
 from .market_data import fetch_binance_market_snapshot
+from .multi_exchange import fetch_exchange_snapshot
 from .providers import ProviderError, discover_coingecko, fetch_futures_metadata
 
 app = FastAPI(
@@ -95,6 +96,27 @@ async def binance_market(
     try:
         return await fetch_binance_market_snapshot(
             symbol=symbol, interval=interval, limit=limit, depth_limit=depth_limit
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Market data request failed: {exc}") from exc
+
+
+@app.get("/api/market/{exchange}/{symbol}")
+async def multi_exchange_market(
+    exchange: str,
+    symbol: str,
+    interval: str = Query(default="15m"),
+    limit: int = Query(default=200, ge=20, le=1000),
+    depth_limit: int = Query(default=20, ge=5, le=100),
+) -> dict:
+    if exchange.lower() == "binance":
+        raise HTTPException(status_code=400, detail="Use /api/market/binance/{symbol} for Binance.")
+    try:
+        return await fetch_exchange_snapshot(
+            exchange=exchange, symbol=symbol, interval=interval,
+            limit=limit, depth_limit=depth_limit
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
