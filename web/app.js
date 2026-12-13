@@ -432,7 +432,7 @@
 
     const funding=payload.funding_confirmation||{};
     $("fundingStatus").textContent=String(funding.status||"unknown").toUpperCase();
-    addAnalysisRows("fundingPanel",[
+    const fundingRows=[
       ["Candidate side",String(funding.side||"—").toUpperCase()],
       ["Current funding rate",funding.funding_rate==null?"Unavailable":pct(funding.funding_rate)],
       ["Adverse cost per interval",funding.adverse_funding_bps_per_interval==null?"—":money(funding.adverse_funding_bps_per_interval,3)+" bps"],
@@ -440,8 +440,10 @@
       ["Payment direction",String(funding.payment_direction||"—").replaceAll("_"," ")],
       ["Next funding time",funding.next_funding_time_ms?new Date(Number(funding.next_funding_time_ms)).toLocaleString():"Unavailable"],
       ["Notice",funding.notice||"Funding rate can change before settlement."]
-    ]);
-    (funding.blocking_reasons||[]).forEach(reason=>addAnalysisRows("fundingPanel",[["BLOCKED",reason]]));
+    ];
+    (funding.blocking_reasons||[]).forEach(reason=>fundingRows.push(["BLOCKED",reason]));
+    (funding.warnings||[]).forEach(warning=>fundingRows.push(["WARNING",warning]));
+    addAnalysisRows("fundingPanel",fundingRows);
 
     const verification=payload.independent_verification||{};
     $("verificationStatus").textContent=String(verification.status||"unknown").replaceAll("_"," ").toUpperCase();
