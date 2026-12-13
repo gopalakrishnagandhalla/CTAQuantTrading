@@ -11,6 +11,7 @@ from .analysis_engine import analyze_candles
 from .classification import classify_asset
 from .eligibility import verify_contracts
 from .models import Asset
+from .instrument_registry import build_instrument_registry, summarize_registry
 from .market_data import fetch_binance_market_snapshot
 from .multi_exchange import fetch_exchange_snapshot
 from .cross_exchange import compare_exchange_snapshots
@@ -84,6 +85,46 @@ async def discovery(
         "count": len(assets),
         "assets": [asset.model_dump() for asset in assets],
         "notice": "Discovery listing is not proof of futures availability or a trading recommendation.",
+    }
+
+
+@app.get("/api/instruments")
+async def instrument_registry(
+    per_page: int = Query(default=250, ge=1, le=250),
+    page: int = Query(default=1, ge=1),
+) -> dict:
+    """Return normalized exchange instrument specs with conservative CoinGecko identity matching."""
+    try:
+        assets = await discover_coingecko(per_page=per_page, page=page)
+        metadata = await fetch_futures_metadata()
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Instrument metadata request failed: {exc}") from exc
+
+    instruments = build_instrument_registry(metadata, assets)
+    summary = summarize_registry(instruments)
+    exchange_counts = {
+        venue: len(metadata.get(venue, []))
+        for venue in ("binance", "bybit", "bitget", "okx")
+    }
+    unavailable = [venue for venue, count in exchange_counts.items() if count == 0]
+    warnings = []
+    if unavailable:
+        warnings.append("No instrument metadata returned for: " + ", ".join(unavailable))
+    if summary["ambiguous"]:
+        warnings.append("Ambiguous ticker matches are deliberately left without a canonical asset ID.")
+    if summary["unmatched"]:
+        warnings.append("Unmatched instruments may be outside the selected CoinGecko page or require a reviewed alias.")
+    return {
+        "source": "CoinGecko + public exchange instrument metadata",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "asset_page": {"per_page": per_page, "page": page, "assets_considered": len(assets)},
+        "exchange_metadata_counts": exchange_counts,
+        "summary": summary,
+        "warnings": warnings,
+        "instruments": instruments,
+        "notice": "Only active USDT linear perpetual candidates are listed. Quantity increments, contract face value and contract multipliers are distinct fields. A missing multiplier is not assumed. A unique ticker match is only a provisional identity link, not proof of legal or economic equivalence across venues.",
     }
 
 
