@@ -17,6 +17,9 @@ from .multi_exchange import fetch_exchange_snapshot
 from .cross_exchange import compare_exchange_snapshots
 from .storage import get_candle_history, initialize_storage, save_snapshot
 from .quality_engine import assess_snapshot_quality, select_closed_candles
+from .multi_timeframe import timeframe_stack, build_multi_timeframe_confirmation
+from .execution_quality import evaluate_liquidity_and_slippage, evaluate_funding
+from .signal_verifier import verify_research_candidate
 from .providers import (
     ProviderError,
     discover_coingecko,
@@ -284,51 +287,171 @@ async def market_analysis(
     interval: str = Query(default="15m"),
     limit: int = Query(default=200, ge=60, le=1000),
     risk_reward: float = Query(default=3.0, ge=1.0, le=5.0),
+    test_notional_usdt: float = Query(default=1000.0, ge=10.0, le=1_000_000.0),
+    max_spread_bps: float = Query(default=8.0, ge=0.0, le=100.0),
+    max_slippage_bps: float = Query(default=10.0, ge=0.0, le=100.0),
+    min_visible_depth_usdt: float = Query(default=10000.0, ge=0.0, le=100_000_000.0),
+    max_adverse_funding_bps: float = Query(default=5.0, ge=0.0, le=100.0),
 ) -> dict:
-    """Return transparent chart diagnostics; this endpoint never emits an approved signal."""
+    """Return multi-timeframe research diagnostics and independent filters, never an approved signal."""
     allowed = {"binance", "bybit", "bitget", "okx"}
     venue = exchange.lower()
     if venue not in allowed:
         raise HTTPException(status_code=400, detail="Unsupported exchange.")
-    try:
+
+    def fetch_snapshot(timeframe: str):
         if venue == "binance":
-            snapshot = await fetch_binance_market_snapshot(
-                symbol=symbol, interval=interval, limit=limit, depth_limit=20
+            return fetch_binance_market_snapshot(
+                symbol=symbol, interval=timeframe, limit=limit, depth_limit=100
             )
-        else:
-            snapshot = await fetch_exchange_snapshot(
-                exchange=venue, symbol=symbol, interval=interval,
-                limit=limit, depth_limit=20
-            )
-        # Analyze only completed candles. The currently forming candle can change
-        # until the interval closes and must not influence a research conclusion.
+        return fetch_exchange_snapshot(
+            exchange=venue, symbol=symbol, interval=timeframe,
+            limit=limit, depth_limit=100
+        )
+
+    try:
+        stack = timeframe_stack(interval)
+        primary_snapshot = await fetch_snapshot(interval)
         now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-        quality = assess_snapshot_quality(snapshot, now_ms=now_ms, minimum_candles=60)
-        if not quality.get("analysis_eligible"):
+
+        primary_quality = assess_snapshot_quality(
+            primary_snapshot, now_ms=now_ms, minimum_candles=60
+        )
+        if not primary_quality.get("analysis_eligible"):
             raise HTTPException(
                 status_code=409,
                 detail={
-                    "message": "Analysis blocked by the market data quality gate.",
-                    "blocking_reasons": quality.get("blocking_reasons", []),
-                    "warnings": quality.get("warnings", []),
-                    "freshness": quality.get("freshness", {}),
-                    "integrity": quality.get("integrity", {}),
-                    "closed_candle_count": quality.get("closed_candle_count", 0),
+                    "message": "Analysis blocked by the primary timeframe data-quality gate.",
+                    "blocking_reasons": primary_quality.get("blocking_reasons", []),
+                    "warnings": primary_quality.get("warnings", []),
+                    "freshness": primary_quality.get("freshness", {}),
+                    "integrity": primary_quality.get("integrity", {}),
+                    "closed_candle_count": primary_quality.get("closed_candle_count", 0),
                 },
             )
-        closed_candles = select_closed_candles(
-            snapshot.get("candles") or [], interval, now_ms=now_ms
+
+        primary_candles = select_closed_candles(
+            primary_snapshot.get("candles") or [], interval, now_ms=now_ms
         )
-        result = analyze_candles(closed_candles, risk_reward=risk_reward)
+        primary_analysis = analyze_candles(primary_candles, risk_reward=risk_reward)
+
+        other_timeframes = [timeframe for timeframe in stack if timeframe != interval]
+        other_results = await asyncio.gather(
+            *(fetch_snapshot(timeframe) for timeframe in other_timeframes),
+            return_exceptions=True,
+        )
+        snapshots_by_timeframe: dict[str, dict] = {interval: primary_snapshot}
+        fetch_errors: dict[str, str] = {}
+        for timeframe, response in zip(other_timeframes, other_results):
+            if isinstance(response, Exception):
+                fetch_errors[timeframe] = str(response)[:300]
+            else:
+                snapshots_by_timeframe[timeframe] = response
+
+        timeframe_reports: list[dict] = []
+        for timeframe in stack:
+            timeframe_snapshot = snapshots_by_timeframe.get(timeframe)
+            if timeframe_snapshot is None:
+                timeframe_reports.append({
+                    "timeframe": timeframe,
+                    "status": "error",
+                    "error": fetch_errors.get(timeframe, "No snapshot returned."),
+                    "directional_bias": None,
+                    "market_structure": None,
+                })
+                continue
+
+            quality = assess_snapshot_quality(
+                timeframe_snapshot, now_ms=now_ms, minimum_candles=60
+            )
+            if timeframe == interval:
+                timeframe_analysis = primary_analysis
+                selected_candles = primary_candles
+            elif quality.get("analysis_eligible"):
+                selected_candles = select_closed_candles(
+                    timeframe_snapshot.get("candles") or [], timeframe, now_ms=now_ms
+                )
+                timeframe_analysis = analyze_candles(
+                    selected_candles, risk_reward=risk_reward
+                )
+            else:
+                selected_candles = []
+                timeframe_analysis = None
+
+            timeframe_reports.append({
+                "timeframe": timeframe,
+                "status": "ok" if quality.get("analysis_eligible") and timeframe_analysis else "blocked",
+                "directional_bias": timeframe_analysis.get("directional_bias") if timeframe_analysis else None,
+                "market_regime": timeframe_analysis.get("market_regime") if timeframe_analysis else None,
+                "market_structure": (
+                    timeframe_analysis.get("market_structure", {}).get("label")
+                    if timeframe_analysis else None
+                ),
+                "rsi14": (
+                    timeframe_analysis.get("indicators", {}).get("rsi14")
+                    if timeframe_analysis else None
+                ),
+                "adx14": (
+                    timeframe_analysis.get("indicators", {}).get("adx14", {}).get("adx")
+                    if timeframe_analysis else None
+                ),
+                "closed_candles_used": len(selected_candles),
+                "data_quality": quality,
+            })
+
+        setup = primary_analysis.get("setup_research") or {}
+        candidate_side = setup.get("side")
+        multi_timeframe = build_multi_timeframe_confirmation(
+            timeframe_reports, candidate_side
+        )
+        liquidity = evaluate_liquidity_and_slippage(
+            primary_snapshot,
+            candidate_side,
+            test_notional_usdt=test_notional_usdt,
+            max_spread_bps=max_spread_bps,
+            max_slippage_bps=max_slippage_bps,
+            min_visible_depth_usdt=min_visible_depth_usdt,
+            now_ms=now_ms,
+        )
+        funding = evaluate_funding(
+            primary_snapshot,
+            candidate_side,
+            max_adverse_funding_bps=max_adverse_funding_bps,
+        )
+        verification = verify_research_candidate(
+            setup=setup,
+            primary_analysis=primary_analysis,
+            data_quality=primary_quality,
+            multi_timeframe=multi_timeframe,
+            liquidity=liquidity,
+            funding=funding,
+        )
+
         return {
             "exchange": venue,
-            "symbol": snapshot.get("symbol", symbol.upper()),
+            "symbol": primary_snapshot.get("symbol", symbol.upper()),
             "interval": interval,
-            "retrieved_at": snapshot.get("retrieved_at"),
-            "data_quality": quality,
-            "analysis_candles_used": len(closed_candles),
-            "analysis": result,
+            "retrieved_at": primary_snapshot.get("retrieved_at"),
+            "data_quality": primary_quality,
+            "analysis_candles_used": len(primary_candles),
+            "analysis": primary_analysis,
+            "multi_timeframe_confirmation": multi_timeframe,
+            "liquidity_and_slippage": liquidity,
+            "funding_confirmation": funding,
+            "independent_verification": verification,
+            "research_configuration": {
+                "timeframe_stack": list(stack),
+                "test_notional_usdt": test_notional_usdt,
+                "max_spread_bps": max_spread_bps,
+                "max_slippage_bps": max_slippage_bps,
+                "min_visible_depth_usdt": min_visible_depth_usdt,
+                "max_adverse_funding_bps": max_adverse_funding_bps,
+            },
             "execution": {"enabled": False, "signal_approved": False},
+            "notice": (
+                "Research-only output. All-timeframe agreement and independent filter "
+                "pass are not a validated trading edge, profitability claim or order approval."
+            ),
         }
     except HTTPException:
         raise
