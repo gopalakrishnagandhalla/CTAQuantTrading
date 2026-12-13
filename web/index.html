@@ -136,6 +136,11 @@
           <label><span>EXCHANGE</span><select id="analysisExchange"><option value="binance">Binance USD-M</option><option value="bybit">Bybit Linear</option><option value="bitget">Bitget USDT-FUTURES</option><option value="okx">OKX Swap</option></select></label>
           <label><span>TIMEFRAME</span><select id="analysisInterval"><option>5m</option><option selected>15m</option><option>1h</option><option>4h</option><option>1d</option></select></label>
           <label><span>RISK / REWARD REFERENCE</span><select id="analysisRR"><option value="2">1 : 2</option><option value="3" selected>1 : 3</option><option value="4">1 : 4</option></select></label>
+          <label><span>TEST ORDER NOTIONAL (USDT)</span><input id="analysisNotional" type="number" min="10" max="1000000" step="100" value="1000"></label>
+          <label><span>MAX SPREAD (BPS)</span><input id="analysisMaxSpread" type="number" min="0" max="100" step="0.5" value="8"></label>
+          <label><span>MAX SLIPPAGE (BPS)</span><input id="analysisMaxSlippage" type="number" min="0" max="100" step="0.5" value="10"></label>
+          <label><span>MIN VISIBLE DEPTH (USDT)</span><input id="analysisMinDepth" type="number" min="0" max="100000000" step="1000" value="10000"></label>
+          <label><span>MAX ADVERSE FUNDING (BPS)</span><input id="analysisMaxFunding" type="number" min="0" max="100" step="0.5" value="5"></label>
         </div>
         <div class="notice-bar"><span class="notice-symbol">!</span><div><b>Research output only</b><span>Directional bias and entry/stop/target references are not approved signals. No trade is sent or executed. Use independent validation and realistic costs before any decision.</span></div></div>
         <div class="metric-grid analysis-metrics" id="analysisMetrics">
@@ -158,6 +163,14 @@
           <article class="card"><div class="card-heading"><div><div class="eyebrow">IMBALANCE DETECTION</div><h2>Fair-value gap candidates</h2></div></div><div id="fvgPanel" class="analysis-panel"><p class="empty-cell">No imbalance observations.</p></div></article>
         </div>
         <article class="card analysis-setup"><div class="card-heading"><div><div class="eyebrow">EXPLAINABLE CONFLUENCE</div><h2>Directional evidence matrix</h2></div><span class="tiny-tag">RULE COUNT · NOT PROBABILITY</span></div><div id="confluencePanel" class="analysis-panel"><p class="empty-cell">No confluence matrix calculated.</p></div></article>
+        <div class="section-grid analysis-layout">
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">MULTI-TIMEFRAME CONFIRMATION</div><h2>Lower · Primary · Higher</h2></div><span class="tiny-tag" id="mtfStatus">NOT RUN</span></div><div id="multiTimeframePanel" class="analysis-panel"><p class="empty-cell">No timeframe comparison yet.</p></div></article>
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">FUNDING FILTER</div><h2>Funding cost check</h2></div><span class="tiny-tag" id="fundingStatus">NOT RUN</span></div><div id="fundingPanel" class="analysis-panel"><p class="empty-cell">No funding check yet.</p></div></article>
+        </div>
+        <div class="section-grid analysis-layout">
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">LIQUIDITY & EXECUTION COST</div><h2>Visible-book slippage simulation</h2></div><span class="tiny-tag" id="liquidityStatus">NOT RUN</span></div><div id="liquidityFilterPanel" class="analysis-panel"><p class="empty-cell">No hypothetical book walk yet.</p></div></article>
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">INDEPENDENT VERIFICATION</div><h2>Candidate cross-check</h2></div><span class="tiny-tag" id="verificationStatus">NOT RUN</span></div><div id="verificationPanel" class="analysis-panel"><p class="empty-cell">No verification result yet.</p></div></article>
+        </div>
         <article class="card analysis-setup"><div class="card-heading"><div><div class="eyebrow">CONDITIONAL RISK FRAMEWORK</div><h2>Research setup reference</h2></div><span class="policy-off">NOT A SIGNAL</span></div><div id="setupPanel" class="analysis-panel"><p class="empty-cell">No setup reference available.</p></div></article>
         <p class="footnote" id="analysisLimitations">Analysis uses completed candles only. At least 60 valid completed candles are required. No output is an approved signal.</p>
       </section>
