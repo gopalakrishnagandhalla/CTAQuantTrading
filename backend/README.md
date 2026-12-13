@@ -23,6 +23,7 @@ API docs: `http://127.0.0.1:8000/docs`
 - `GET /api/market/bitget/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 - `GET /api/market/okx/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 - `GET /api/market/compare/BTCUSDT?interval=15m&limit=200&depth_limit=20` — parallel snapshots, venue price dispersion and preliminary liquidity heuristic.
+- `GET /api/history/binance/BTCUSDT?interval=15m&limit=500` — read candles collected by this backend.
 
 ## Multi-exchange data
 
@@ -40,5 +41,5 @@ Official API references:
 - OKX swap symbol conversion assumes a simple BASE-USDT-SWAP mapping and should be validated against instrument metadata before broad automation.
 - Order-book depth covers only requested visible levels; it is not guaranteed executable liquidity.
 - Spread/depth are snapshots, not persistent or streaming observations.
-- The compare endpoint returns venue-level last prices, snapshot price dispersion and a transparent 0–100 liquidity screening heuristic based on spread, visible depth and 24-hour quote turnover. It is not validated, does not predict returns and is not a signal. The OKX turnover estimate multiplies base-currency turnover by last price. Cross-venue volume and open-interest fields still require contract-multiplier normalization before precise comparison. These endpoints do not generate signals or place orders.
+- The compare endpoint returns venue-level last prices, snapshot price dispersion and a transparent 0–100 liquidity screening heuristic based on spread, visible depth and 24-hour quote turnover. It is not validated, does not predict returns and is not a signal. The OKX turnover estimate multiplies base-currency turnover by last price. Cross-venue volume and open-interest fields still require contract-multiplier normalization before precise comparison. Successful single-exchange snapshots are stored in a local SQLite database (default: `data/market_data.sqlite3`; override with `CTA_DB_PATH`). Candle rows are upserted by exchange, symbol, interval and timestamp. The history endpoint returns only locally collected candles; it does not backfill history. Local disk persistence is not durable on ephemeral hosting unless a persistent volume is configured. These endpoints do not generate signals or place orders.
 - No private keys are required. Never commit exchange credentials.
