@@ -39,6 +39,7 @@ class LiquidityAndSlippageTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "blocked")
         self.assertIn("orderbook_quantity_unit_not_verified_as_base_asset", result["blocking_reasons"])
+        self.assertIsNone(result["visible_depth_usdt_on_side"])
         self.assertIsNone(result["slippage_estimate"])
 
     def test_stale_orderbook_fails_closed(self):
