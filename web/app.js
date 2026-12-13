@@ -177,6 +177,7 @@
     } catch(err){$("candleStatus").textContent="ERROR";toast(err.message);$("marketQuality").textContent=err.message;}
   }
   $("loadMarket").addEventListener("click",loadMarket);
+
   function renderAnalysis(payload) {
     const a=payload.analysis||{},ind=a.indicators||{},structure=a.market_structure||{},setup=a.setup_research||{};
     const metrics=[
@@ -191,7 +192,8 @@
     const rows=[["Structure label",String(structure.label||"—").replaceAll("_"," ")],["EMA 20",price(ind.ema20)],["EMA 50",price(ind.ema50)],["Swing highs",formatLevels(structure.recent_swing_highs)],["Swing lows",formatLevels(structure.recent_swing_lows)]];
     $("structurePanel").innerHTML=rows.map(([label,value])=>'<div class="analysis-row"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>').join("");
     const structureEvents=structure.events||[];
-    if(structureEvents.length) $("structurePanel").innerHTML+=structureEvents.map(e=>'<div class="analysis-row"><span>'+esc(String(e.type||"").replaceAll("_"," ")) + '</span><b>
+    if(structureEvents.length) {
+      $("structurePanel").innerHTML+=structureEvents.map(e=>'<div class="analysis-row"><span>'+esc(String(e.type||"").replaceAll("_"," "))+'</span><b>
 
   function renderCompare(data) {
     state.compare=data;const venues=data.venues||{},entries=Object.entries(venues);
@@ -237,8 +239,9 @@
   }
   init();
 })();+price(e.level)+'</b></div>').join("");
+    }
     const events=a.liquidity_observations||[];
-    $("liquidityPanel").innerHTML=events.length?events.map(e=>'<div class="analysis-event"><b>'+esc(String(e.status||"observation").replaceAll("_"," ")) + '</b><small>'+esc(String(e.type||"").replaceAll("_"," ")) + '</small><strong>
+    $("liquidityPanel").innerHTML=events.length?events.map(e=>'<div class="analysis-event"><b>'+esc(String(e.status||"observation").replaceAll("_"," "))+'</b><small>'+esc(String(e.type||"").replaceAll("_"," "))+'</small><strong>
 
   function renderCompare(data) {
     state.compare=data;const venues=data.venues||{},entries=Object.entries(venues);
@@ -386,13 +389,20 @@
   async function runAnalysis() {
     const symbol=$("analysisSymbol").value.trim().toUpperCase(),exchange=$("analysisExchange").value,interval=$("analysisInterval").value,rr=$("analysisRR").value;
     if(!/^[A-Z0-9]{3,24}$/.test(symbol)){toast("Enter a valid symbol such as BTCUSDT.");return;}
-    $("analysisStatus").textContent="RUNNING"; $("structurePanel").textContent="Fetching candles and calculating diagnostics…";
+    $("analysisStatus").textContent="RUNNING";
+    $("structurePanel").textContent="Fetching candles and calculating diagnostics…";
     try {
       const path="/api/analysis/"+exchange+"/"+encodeURIComponent(symbol)+"?"+new URLSearchParams({interval,limit:"200",risk_reward:rr});
       const data=await request(path);renderAnalysis(data);setApiStatus(true,"API connected");
-    } catch(err) { $("analysisStatus").textContent="FAILED";$("structurePanel").textContent=err.message;$("setupPanel").textContent="No setup reference produced.";toast(err.message); }
+    } catch(err) {
+      $("analysisStatus").textContent="FAILED";
+      $("structurePanel").textContent=err.message;
+      $("setupPanel").textContent="No setup reference produced.";
+      toast(err.message);
+    }
   }
   $("runAnalysis").addEventListener("click",runAnalysis);
+
   window.addEventListener("resize",()=>{if(state.snapshot)drawCandles(state.snapshot.candles||[]);else drawEmptyChart();});
 
   function renderCompare(data) {
