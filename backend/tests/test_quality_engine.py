@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from app.quality_engine import assess_snapshot_quality
+from app.quality_engine import assess_snapshot_quality, select_closed_candles
 
 
 INTERVAL_MS = 15 * 60 * 1000
@@ -56,6 +56,35 @@ class SnapshotQualityTests(unittest.TestCase):
         self.assertEqual(result["freshness"]["status"], "fresh")
         self.assertEqual(result["integrity"]["missing_intervals"], 0)
         self.assertEqual(result["candle_count"], 60)
+
+    def test_open_forming_candle_is_excluded_from_completed_candle_selection(self):
+        snapshot = _snapshot(self.now_ms)
+        current_open = (self.now_ms // INTERVAL_MS) * INTERVAL_MS
+        open_candle = {
+            "timestamp_ms": current_open,
+            "open": 160.0, "high": 162.0, "low": 159.0,
+            "close": 161.0, "volume": 10.0,
+        }
+        snapshot["candles"].append(open_candle)
+        selected = select_closed_candles(
+            snapshot["candles"], "15m", now_ms=self.now_ms
+        )
+        self.assertEqual(len(selected), 60)
+        self.assertTrue(all(row["timestamp_ms"] < current_open for row in selected))
+
+    def test_sixty_raw_candles_but_only_fifty_nine_closed_blocks_analysis(self):
+        snapshot = _snapshot(self.now_ms, candle_count=59)
+        current_open = (self.now_ms // INTERVAL_MS) * INTERVAL_MS
+        snapshot["candles"].append({
+            "timestamp_ms": current_open,
+            "open": 160.0, "high": 162.0, "low": 159.0,
+            "close": 161.0, "volume": 10.0,
+        })
+        result = assess_snapshot_quality(snapshot, now_ms=self.now_ms, minimum_candles=60)
+        self.assertEqual(result["candle_count"], 60)
+        self.assertEqual(result["closed_candle_count"], 59)
+        self.assertFalse(result["analysis_eligible"])
+        self.assertIn("insufficient_closed_candles:59/60", result["blocking_reasons"])
 
     def test_stale_closed_candle_blocks_analysis(self):
         stale_last = 96 * INTERVAL_MS
