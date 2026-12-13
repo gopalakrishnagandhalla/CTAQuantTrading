@@ -15,7 +15,8 @@ A listed crypto asset is not automatically a tradable futures instrument. Asset 
 9. **Distribution:** publish only independently approved research alerts with exchange, contract, timestamp, timeframe, entry zone, invalidation, targets and rationale.
 
 ## Service boundaries
-- discovery: provider adapters and normalized asset records
+- discovery: provider adapters and normalized canonical asset records
+- instruments: canonical asset identity matching, exchange-native instrument identifiers and venue-specific contract specifications
 - exchanges: contract metadata and market-data adapters
 - quality: freshness, completeness and consistency checks
 - analysis: indicators, regime, structure and liquidity features
@@ -32,5 +33,12 @@ A listed crypto asset is not automatically a tradable futures instrument. Asset 
 - Keep credentials out of frontend code, repository and logs.
 - Fail closed: missing critical evidence means no signal.
 
+## Instrument normalization contract
+- Canonical asset IDs use a provider-qualified identity such as `coingecko:bitcoin`; symbols are aliases, not primary identity keys.
+- Exact symbol matches are linked only when unique within the fetched asset universe. Multiple same-symbol assets stay `ambiguous`; no fuzzy matching or silent first-match selection is allowed.
+- Keep `price_tick_size`, `quantity_step`, `min_order_quantity`, `min_order_notional_usdt`, `order_quantity_unit`, `contract_value` and `contract_multiplier` as separate fields.
+- Never interpret a quantity increment as a contract multiplier. For OKX, preserve `ctVal`, `ctValCcy`, `ctMult`, and contract-count lot sizes separately.
+- A basic-sizing completeness flag only says the required public specification fields were present; it is not a safety approval and is not permission to submit orders.
+
 ## Current milestone
-The repository currently contains the project foundation, static dashboard shell, initial screening defaults and architecture notes. Live adapters, indicators, signal generation and trading execution are not implemented yet.
+The repository now has a responsive dashboard, REST data adapters for four venues, a deterministic chart-analysis endpoint, and a canonical asset / instrument registry endpoint. The dashboard is published on GitHub Pages, but the FastAPI backend still requires separate hosting and configuration. Continuous WebSocket ingestion, normalized cross-venue contract-value conversion, multi-timeframe confirmation, backtesting, paper trading, independent signal approval and Telegram distribution remain future modules. Live execution remains disabled.
