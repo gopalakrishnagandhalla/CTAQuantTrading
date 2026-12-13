@@ -49,7 +49,7 @@ def verify_contracts(metadata: dict[str, list[dict[str, Any]]], asset_symbols: s
                 is_perpetual = contract_type.upper() == "PERPETUAL"
                 is_active = status.upper() == "TRADING"
             elif exchange == "bybit":
-                is_perpetual = contract_type.upper() in {"PERPETUAL", ""}
+                is_perpetual = contract_type.upper() in {"PERPETUAL", "LINEARPERPETUAL", ""}
                 is_active = status.lower() == "trading"
             else:
                 is_perpetual = "perpetual" in contract_type.lower() or contract_type == ""
