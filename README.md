@@ -15,7 +15,7 @@ Research-first crypto futures intelligence engine. The project is designed to di
 - Cross-exchange snapshot comparison, price dispersion and preliminary transparent liquidity screening heuristic.
 - Local SQLite persistence for snapshots and candle history in development; free-host deployments use explicitly temporary storage.
 - Canonical asset and instrument registry with conservative ticker matching and normalized exchange-specific order-spec fields.
-- Analysis Lab diagnostics: EMA, RSI, ATR, trend regime, swing structure, BOS/CHOCH candidates, liquidity pools, support/resistance and FVG observations.
+- Analysis Lab v3: EMA 20/50/200, RSI, ATR, MACD, Bollinger bands, ADX, relative volume, candle diagnostics, confirmed market structure, BOS/CHOCH observations, liquidity sweeps, equal levels, support/resistance, FVG mitigation lifecycle and an explainable six-factor confluence matrix. The analysis endpoint uses completed candles only and blocks low-quality data.
 - Render Blueprint for a free-tier FastAPI demo backend deployment; free-host storage is temporary and not production-safe.
 - Unit tests and GitHub Actions CI workflow.
 
