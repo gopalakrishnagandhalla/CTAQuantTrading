@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: ctaquanttrading-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11
+      - key: HTTP_TIMEOUT_SECONDS
+        value: "12"
+      - key: CTA_CORS_ORIGINS
+        value: https://gopalakrishnagandhalla.github.io
+      - key: CTA_DB_PATH
+        value: /tmp/cta_market_data.sqlite3
