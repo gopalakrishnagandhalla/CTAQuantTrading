@@ -398,6 +398,68 @@
       const empty=document.createElement("p");empty.className="empty-cell";empty.textContent="No directional confluence: trend candidate conditions were not present.";confluenceHost.append(empty);
     }
 
+    const mtf=payload.multi_timeframe_confirmation||{};
+    $("mtfStatus").textContent=String(mtf.status||"unknown").replaceAll("_"," ").toUpperCase();
+    const mtfRows=[
+      ["Overall status",String(mtf.status||"unknown").toUpperCase()],
+      ["Candidate side",String(mtf.candidate_side||"—").toUpperCase()],
+      ["Confirmed for research",mtf.confirmed_for_research?"YES":"NO"],
+      ["Rule",mtf.rule||"All three timeframes must align."]
+    ];
+    (mtf.timeframes||[]).forEach(row=>mtfRows.push([
+      String(row.timeframe||"TF")+" · "+String(row.status||"unknown").toUpperCase(),
+      (row.directional_bias||"—").toUpperCase()+" · "+String(row.market_structure||"—").replaceAll("_"," ")
+        +" · "+(row.closed_candles_used??0)+" closed candles"
+    ]));
+    (mtf.blocking_reasons||[]).forEach(reason=>mtfRows.push(["BLOCKED",reason]));
+    addAnalysisRows("multiTimeframePanel",mtfRows);
+
+    const liquidity=payload.liquidity_and_slippage||{},slip=liquidity.slippage_estimate||{};
+    $("liquidityStatus").textContent=String(liquidity.status||"unknown").toUpperCase();
+    const liquidityRows=[
+      ["Candidate side",String(liquidity.side||"—").toUpperCase()],
+      ["Test notional","$"+compact(liquidity.test_notional_usdt)],
+      ["Spread",liquidity.spread_bps==null?"—":money(liquidity.spread_bps,3)+" bps"],
+      ["Visible depth on candidate side",liquidity.visible_depth_usdt_on_side==null?"—":"$"+compact(liquidity.visible_depth_usdt_on_side)],
+      ["Orderbook age",liquidity.orderbook_age_seconds==null?"—":money(liquidity.orderbook_age_seconds,2)+" sec"],
+      ["Hypothetical average fill",slip.average_fill_price==null?"Not estimable":price(slip.average_fill_price)],
+      ["Estimated slippage incl. half spread",slip.slippage_bps_including_half_spread==null?"Not estimable":money(slip.slippage_bps_including_half_spread,3)+" bps"],
+      ["Visible levels consumed",slip.levels_consumed==null?"—":String(slip.levels_consumed)],
+      ["Unit normalization",String(liquidity.quantity_unit||"unknown")]
+    ];
+    (liquidity.blocking_reasons||[]).forEach(reason=>liquidityRows.push(["BLOCKED",reason]));
+    addAnalysisRows("liquidityFilterPanel",liquidityRows);
+
+    const funding=payload.funding_confirmation||{};
+    $("fundingStatus").textContent=String(funding.status||"unknown").toUpperCase();
+    addAnalysisRows("fundingPanel",[
+      ["Candidate side",String(funding.side||"—").toUpperCase()],
+      ["Current funding rate",funding.funding_rate==null?"Unavailable":pct(funding.funding_rate)],
+      ["Adverse cost per interval",funding.adverse_funding_bps_per_interval==null?"—":money(funding.adverse_funding_bps_per_interval,3)+" bps"],
+      ["Maximum configured adverse funding",funding.maximum_adverse_funding_bps_per_interval==null?"—":money(funding.maximum_adverse_funding_bps_per_interval,2)+" bps"],
+      ["Payment direction",String(funding.payment_direction||"—").replaceAll("_"," ")],
+      ["Next funding time",funding.next_funding_time_ms?new Date(Number(funding.next_funding_time_ms)).toLocaleString():"Unavailable"],
+      ["Notice",funding.notice||"Funding rate can change before settlement."]
+    ]);
+    (funding.blocking_reasons||[]).forEach(reason=>addAnalysisRows("fundingPanel",[["BLOCKED",reason]]));
+
+    const verification=payload.independent_verification||{};
+    $("verificationStatus").textContent=String(verification.status||"unknown").replaceAll("_"," ").toUpperCase();
+    const verificationRows=[
+      ["Verifier",verification.verifier||"—"],
+      ["Status",verification.status||"—"],
+      ["Verified for research",verification.verified_for_research?"YES":"NO"],
+      ["Recomputed R:R",verification.actual_risk_reward==null?"—":"1 : "+money(verification.actual_risk_reward,3)],
+      ["Verification ID",verification.verification_id||"—"],
+      ["Signal approved",verification.signal_approved?"YES":"NO"],
+      ["Execution enabled",verification.execution_enabled?"YES":"NO"]
+    ];
+    (verification.checks||[]).forEach(check=>verificationRows.push([
+      (check.passed?"PASS · ":"FAIL · ")+String(check.check||"").replaceAll("_"," "),
+      check.detail||""
+    ]));
+    (verification.blocking_reasons||[]).forEach(reason=>verificationRows.push(["BLOCKING REASON",reason]));
+    addAnalysisRows("verificationPanel",verificationRows);
     addAnalysisRows("setupPanel",[
       ["Status",String(setup.status||"not available").replaceAll("_"," ").toUpperCase()],
       ["Side",String(setup.side||"—").toUpperCase()],
@@ -417,19 +479,35 @@
   async function runAnalysis() {
     const symbol=$("analysisSymbol").value.trim().toUpperCase(),exchange=$("analysisExchange").value,interval=$("analysisInterval").value,rr=$("analysisRR").value;
     if(!/^[A-Z0-9]{3,24}$/.test(symbol)){toast("Enter a valid symbol such as BTCUSDT.");return;}
+    const parameters={
+      test_notional_usdt:Number($("analysisNotional").value),
+      max_spread_bps:Number($("analysisMaxSpread").value),
+      max_slippage_bps:Number($("analysisMaxSlippage").value),
+      min_visible_depth_usdt:Number($("analysisMinDepth").value),
+      max_adverse_funding_bps:Number($("analysisMaxFunding").value)
+    };
+    if(Object.values(parameters).some(value=>!Number.isFinite(value)||value<0)
+      ||parameters.test_notional_usdt<10||parameters.test_notional_usdt>1000000
+      ||parameters.max_spread_bps>100||parameters.max_slippage_bps>100
+      ||parameters.min_visible_depth_usdt>100000000||parameters.max_adverse_funding_bps>100){
+      toast("Review the liquidity, slippage, notional and funding limits.");
+      return;
+    }
     $("analysisStatus").textContent="RUNNING";
-    $("structurePanel").textContent="Fetching candles and calculating diagnostics…";
+    $("structurePanel").textContent="Fetching three timeframes and checking research filters…";
     try {
-      const path="/api/analysis/"+exchange+"/"+encodeURIComponent(symbol)+"?"+new URLSearchParams({interval,limit:"200",risk_reward:rr});
+      const query=new URLSearchParams({interval,limit:"200",risk_reward:rr,...Object.fromEntries(Object.entries(parameters).map(([key,value])=>[key,String(value)]))});
+      const path="/api/analysis/"+exchange+"/"+encodeURIComponent(symbol)+"?"+query;
       const data=await request(path);renderAnalysis(data);setApiStatus(true,"API connected");
     } catch(err) {
       $("analysisStatus").textContent="BLOCKED / FAILED";
       $("analysisQuality").textContent="Analysis did not run: "+err.message;
-      ["indicatorPanel","candlePanel","structurePanel","liquidityPanel","zonesPanel","fvgPanel","confluencePanel"].forEach(id=>{
+      ["indicatorPanel","candlePanel","structurePanel","liquidityPanel","zonesPanel","fvgPanel","confluencePanel","multiTimeframePanel","fundingPanel","liquidityFilterPanel","verificationPanel"].forEach(id=>{
         const host=$(id);host.replaceChildren();
         const empty=document.createElement("p");empty.className="empty-cell";empty.textContent="No current analysis data.";host.append(empty);
       });
       $("setupPanel").textContent="No setup reference produced because the analysis did not pass.";
+      ["mtfStatus","fundingStatus","liquidityStatus","verificationStatus"].forEach(id=>$(id).textContent="BLOCKED");
       toast(err.message);
     }
   }
