@@ -62,14 +62,16 @@ def evaluate_liquidity_and_slippage(
     asks = levels.get("asks") if isinstance(levels.get("asks"), list) else []
     buy_side = side == "long"
     chosen = asks if buy_side else bids
-    side_depth = sum(
-        (_number(row[0]) or 0.0) * (_number(row[1]) or 0.0)
-        for row in chosen if isinstance(row, (list, tuple)) and len(row) >= 2
-    )
-    if side_depth < min_visible_depth_usdt:
-        blocking.append(
-            f"visible_depth_below_minimum:{side_depth:.2f}<{min_visible_depth_usdt:.2f}_usdt"
+    side_depth = None
+    if unit == "base_asset":
+        side_depth = sum(
+            (_number(row[0]) or 0.0) * (_number(row[1]) or 0.0)
+            for row in chosen if isinstance(row, (list, tuple)) and len(row) >= 2
         )
+        if side_depth < min_visible_depth_usdt:
+            blocking.append(
+                f"visible_depth_below_minimum:{side_depth:.2f}<{min_visible_depth_usdt:.2f}_usdt"
+            )
 
     timestamp_ms = _number(levels.get("timestamp_ms"))
     observed_now = now_ms
