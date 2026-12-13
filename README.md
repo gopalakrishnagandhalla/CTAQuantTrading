@@ -10,6 +10,7 @@ Research-first crypto futures intelligence engine. The project is designed to di
 - Public USDT perpetual contract metadata checks for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX swaps.
 - Initial asset exclusion reasons for likely stablecoins, wrapped assets and leveraged/directional tokens.
 - Normalized public market snapshots for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX USDT swaps: OHLCV candles, ticker, derivatives data where available, and order-book spread/depth metrics.
+- Cross-exchange snapshot comparison, price dispersion and preliminary transparent liquidity screening heuristic.
 - Unit tests and GitHub Actions CI workflow.
 
 ## Run locally
@@ -34,12 +35,13 @@ Open `http://127.0.0.1:8000/docs`.
 - `GET /api/market/bybit/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 - `GET /api/market/bitget/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 - `GET /api/market/okx/BTCUSDT?interval=15m&limit=200&depth_limit=20`
+- `GET /api/market/compare/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 
 ## Accuracy and safety boundaries
 
 - Research-only: live order execution is not implemented.
 - CoinGecko discovery is implemented; CoinMarketCap is planned but not connected.
-- Four REST market-data adapters are implemented; WebSocket ingestion, persistent history and full contract-multiplier normalization are pending.
+- Four REST market-data adapters and a preliminary cross-exchange liquidity comparison are implemented; WebSocket ingestion, persistent history, synchronized snapshots and full contract-multiplier normalization are pending.
 - Futures metadata checks do not establish liquidity or a valid trade setup.
 - Order-book depth covers only the requested visible levels; it is not guaranteed executable liquidity.
 - Open-interest notional is an estimate using mark price.
