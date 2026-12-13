@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import time
 from typing import Any
 
 import httpx
@@ -12,26 +14,115 @@ class ProviderError(RuntimeError):
     pass
 
 
-async def discover_coingecko(per_page: int = 100, page: int = 1) -> list[dict[str, Any]]:
-    """Fetch a ranked asset page from CoinGecko's public markets endpoint."""
+# CoinGecko's markets data is not expected to change every few seconds.
+# Keep a short in-process cache and allow stale data during provider outages.
+# Render Free may restart or sleep, so this cache is intentionally best-effort.
+_COINGECKO_CACHE_TTL_SECONDS = 300
+_COINGECKO_STALE_TTL_SECONDS = 24 * 60 * 60
+_COINGECKO_CACHE: dict[tuple[int, int], tuple[float, list[dict[str, Any]]]] = {}
+_COINGECKO_LOCK = asyncio.Lock()
+
+
+def _coingecko_headers() -> dict[str, str]:
+    headers = {"accept": "application/json"}
+    api_key = os.getenv("COINGECKO_API_KEY", "").strip()
+    if api_key:
+        headers["x-cg-demo-api-key"] = api_key
+    return headers
+
+
+async def _fetch_coingecko_page(per_page: int, page: int) -> list[dict[str, Any]]:
     params = {
         "vs_currency": "usd",
         "order": "market_cap_desc",
-        "per_page": max(1, min(per_page, 250)),
-        "page": max(1, page),
+        "per_page": per_page,
+        "page": page,
         "sparkline": "false",
     }
-    headers = {"accept": "application/json"}
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS, headers=headers) as client:
+    async with httpx.AsyncClient(
+        timeout=HTTP_TIMEOUT_SECONDS, headers=_coingecko_headers()
+    ) as client:
         try:
-            response = await client.get(f"{COINGECKO_BASE_URL}/coins/markets", params=params)
+            response = await client.get(
+                f"{COINGECKO_BASE_URL}/coins/markets", params=params
+            )
+            if response.status_code == 429:
+                retry_after = response.headers.get("Retry-After")
+                suffix = f" Retry-After: {retry_after}." if retry_after else ""
+                raise ProviderError(
+                    "CoinGecko rate limit reached (HTTP 429). Avoid repeated refreshes "
+                    "and let the provider limit reset." + suffix
+                )
             response.raise_for_status()
             data = response.json()
+        except ProviderError:
+            raise
         except (httpx.HTTPError, ValueError) as exc:
-            raise ProviderError(f"CoinGecko discovery failed: {exc}") from exc
-    if not isinstance(data, list):
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            code = f"HTTP {status}" if status else type(exc).__name__
+            raise ProviderError(f"CoinGecko discovery failed ({code}): {exc}") from exc
+
+    if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
         raise ProviderError("CoinGecko returned an unexpected response shape")
     return data
+
+
+async def discover_coingecko_with_status(
+    per_page: int = 100, page: int = 1
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Fetch a ranked asset page, using a short cache and stale-on-error fallback."""
+    safe_per_page = max(1, min(per_page, 250))
+    safe_page = max(1, page)
+    cache_key = (safe_per_page, safe_page)
+    now = time.monotonic()
+    cached = _COINGECKO_CACHE.get(cache_key)
+
+    if cached and now - cached[0] <= _COINGECKO_CACHE_TTL_SECONDS:
+        age = max(0, int(now - cached[0]))
+        return [dict(item) for item in cached[1]], {
+            "provider": "CoinGecko",
+            "status": "fresh_cache",
+            "cache_age_seconds": age,
+        }
+
+    async with _COINGECKO_LOCK:
+        # Another request may have refreshed the cache while this request waited.
+        now = time.monotonic()
+        cached = _COINGECKO_CACHE.get(cache_key)
+        if cached and now - cached[0] <= _COINGECKO_CACHE_TTL_SECONDS:
+            age = max(0, int(now - cached[0]))
+            return [dict(item) for item in cached[1]], {
+                "provider": "CoinGecko",
+                "status": "fresh_cache",
+                "cache_age_seconds": age,
+            }
+
+        try:
+            data = await _fetch_coingecko_page(safe_per_page, safe_page)
+        except ProviderError as exc:
+            cached = _COINGECKO_CACHE.get(cache_key)
+            age = int(time.monotonic() - cached[0]) if cached else None
+            if cached and age is not None and age <= _COINGECKO_STALE_TTL_SECONDS:
+                return [dict(item) for item in cached[1]], {
+                    "provider": "CoinGecko",
+                    "status": "stale_cache",
+                    "cache_age_seconds": max(0, age),
+                    "warning": str(exc),
+                }
+            raise
+
+        _COINGECKO_CACHE[cache_key] = (time.monotonic(), [dict(item) for item in data])
+        return data, {
+            "provider": "CoinGecko",
+            "status": "live",
+            "cache_age_seconds": 0,
+        }
+
+
+async def discover_coingecko(per_page: int = 100, page: int = 1) -> list[dict[str, Any]]:
+    """Compatibility wrapper returning only the asset rows."""
+    assets, _ = await discover_coingecko_with_status(per_page=per_page, page=page)
+    return assets
 
 
 async def _get_json(client: httpx.AsyncClient, url: str, params: dict[str, str] | None = None) -> Any:
