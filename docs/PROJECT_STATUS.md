@@ -21,7 +21,7 @@ The Render service is a demo environment: it can sleep when inactive and its loc
 - Deterministic Analysis Lab diagnostics: EMA 20/50, RSI 14, ATR 14, market regime, directional bias, confirmed swing structure, BOS/CHOCH candidates, possible liquidity sweeps, equal-high/equal-low pools, support/resistance and three-candle FVG candidates.
 - Cross-exchange snapshots, price dispersion and a preliminary liquidity screening heuristic.
 - Local SQLite snapshot and candle persistence in development. History contains only candles collected by the running backend.
-- Unit tests and GitHub Actions checks for Python tests, application compilation and dashboard JavaScript syntax. Latest recorded suite after the quality module addition: 50 tests passed.
+- Unit tests and GitHub Actions checks for Python tests, application compilation and dashboard JavaScript syntax. Latest recorded suite after the cross-exchange quality gate addition: 51 tests passed.
 
 ## Known limitations — not a finished live trading platform
 
