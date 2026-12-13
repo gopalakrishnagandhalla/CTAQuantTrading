@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import math
 from typing import Any
 
@@ -72,7 +72,7 @@ def _expected_latest_closed_open(now_ms: int, interval: str) -> int | None:
     if interval == "1w":
         current = datetime.fromtimestamp(now_ms / 1000, timezone.utc)
         monday = current.replace(hour=0, minute=0, second=0, microsecond=0)
-        monday = monday.replace(day=monday.day - current.weekday())
+        monday = monday - timedelta(days=current.weekday())
         return int(monday.timestamp() * 1000) - duration
     return (now_ms // duration) * duration - duration
 
