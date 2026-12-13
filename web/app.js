@@ -1,0 +1,1 @@
+(() => {const node=document.getElementById("clock");if(node){node.textContent=" · "+new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date());}})();
