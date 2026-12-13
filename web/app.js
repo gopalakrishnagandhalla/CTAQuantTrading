@@ -423,9 +423,13 @@
       const path="/api/analysis/"+exchange+"/"+encodeURIComponent(symbol)+"?"+new URLSearchParams({interval,limit:"200",risk_reward:rr});
       const data=await request(path);renderAnalysis(data);setApiStatus(true,"API connected");
     } catch(err) {
-      $("analysisStatus").textContent="FAILED";
-      $("structurePanel").textContent=err.message;
-      $("setupPanel").textContent="No setup reference produced.";
+      $("analysisStatus").textContent="BLOCKED / FAILED";
+      $("analysisQuality").textContent="Analysis did not run: "+err.message;
+      ["indicatorPanel","candlePanel","structurePanel","liquidityPanel","zonesPanel","fvgPanel","confluencePanel"].forEach(id=>{
+        const host=$(id);host.replaceChildren();
+        const empty=document.createElement("p");empty.className="empty-cell";empty.textContent="No current analysis data.";host.append(empty);
+      });
+      $("setupPanel").textContent="No setup reference produced because the analysis did not pass.";
       toast(err.message);
     }
   }
