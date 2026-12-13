@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import asyncio
 
 from fastapi import FastAPI, HTTPException, Query
 
@@ -10,6 +11,7 @@ from .models import Asset
 from .market_data import fetch_binance_market_snapshot
 from .multi_exchange import fetch_exchange_snapshot
 from .cross_exchange import compare_exchange_snapshots
+from .storage import get_candle_history, initialize_storage, save_snapshot
 from .providers import ProviderError, discover_coingecko, fetch_futures_metadata
 
 app = FastAPI(
@@ -17,6 +19,11 @@ app = FastAPI(
     version="0.1.0",
     description="Research-only crypto asset discovery and futures eligibility verification.",
 )
+
+
+@app.on_event("startup")
+async def startup_storage() -> None:
+    await asyncio.to_thread(initialize_storage)
 
 
 @app.get("/api/health")
@@ -95,9 +102,11 @@ async def binance_market(
     depth_limit: int = Query(default=20),
 ) -> dict:
     try:
-        return await fetch_binance_market_snapshot(
+        snapshot = await fetch_binance_market_snapshot(
             symbol=symbol, interval=interval, limit=limit, depth_limit=depth_limit
         )
+        snapshot["storage"] = await asyncio.to_thread(save_snapshot, snapshot)
+        return snapshot
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -115,10 +124,12 @@ async def multi_exchange_market(
     if exchange.lower() == "binance":
         raise HTTPException(status_code=400, detail="Use /api/market/binance/{symbol} for Binance.")
     try:
-        return await fetch_exchange_snapshot(
+        snapshot = await fetch_exchange_snapshot(
             exchange=exchange, symbol=symbol, interval=interval,
             limit=limit, depth_limit=depth_limit
         )
+        snapshot["storage"] = await asyncio.to_thread(save_snapshot, snapshot)
+        return snapshot
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -140,3 +151,23 @@ async def compare_market(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Cross-exchange comparison failed: {exc}") from exc
+
+
+@app.get("/api/history/{exchange}/{symbol}")
+async def candle_history(
+    exchange: str,
+    symbol: str,
+    interval: str = Query(default="15m"),
+    limit: int = Query(default=500, ge=1, le=5000),
+) -> dict:
+    allowed = {"binance", "bybit", "bitget", "okx"}
+    if exchange.lower() not in allowed:
+        raise HTTPException(status_code=400, detail="Unsupported exchange.")
+    candles = await asyncio.to_thread(
+        get_candle_history, exchange.lower(), symbol.upper(), interval, limit
+    )
+    return {
+        "exchange": exchange.lower(), "symbol": symbol.upper(),
+        "interval": interval, "count": len(candles), "candles": candles,
+        "notice": "Only snapshots previously collected by this backend are available. Missing history is not fetched automatically.",
+    }
