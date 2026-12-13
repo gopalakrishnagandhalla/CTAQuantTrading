@@ -34,7 +34,22 @@ Replace the service hostname with the URL created by Render:
 - `https://<service-name>.onrender.com/api/instruments?per_page=250&page=1`
 - `https://<service-name>.onrender.com/api/discovery?per_page=100&page=1`
 
-The instrument and discovery endpoints query upstream providers at request time, so provider rate limits or temporary upstream failures can cause an API error. A Render health check only confirms the FastAPI process responds; it does not guarantee every exchange provider is healthy.
+The instrument and discovery endpoints query upstream providers. A Render health check only confirms the FastAPI process responds; it does not guarantee every exchange or identity provider is healthy.
+
+## CoinGecko rate-limit handling
+
+The public CoinGecko endpoint can return HTTP 429 when its shared rate limit is reached. The backend now keeps a 5-minute in-process cache for each requested page and may use cached data for up to 24 hours during an upstream failure. Cache status is returned explicitly.
+
+The Instrument Registry is designed to remain useful when CoinGecko is unavailable: exchange instrument metadata can still be returned, but canonical CoinGecko IDs are left unmatched. Check `identity_provider_status` and `warnings`; do not treat an unmatched ticker as proof of token identity. The separate Coin Discovery endpoint still needs CoinGecko data and may return an upstream error when no usable cache exists.
+
+An optional free CoinGecko Demo API key is supported through the Render service's **Environment** settings:
+
+1. Create a CoinGecko Demo API key in your CoinGecko account.
+2. In Render, open `ctaquanttrading-api` → **Environment** → **Add Environment Variable**.
+3. Add key `COINGECKO_API_KEY` and paste the Demo API key as its value.
+4. Save changes and allow Render to redeploy.
+
+Keep the key in Render Environment only. Do not commit it to GitHub, put it in the dashboard, or send it in chat. The code uses the Demo API header when this variable is set.
 
 ## Free-plan limitations — demo use only
 
