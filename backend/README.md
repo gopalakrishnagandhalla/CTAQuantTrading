@@ -34,6 +34,14 @@ SQLite storage is initialized at startup. Default file: `data/market_data.sqlite
 
 CoinGecko public API requests may be rate-limited. The backend keeps a 5-minute in-process cache per requested market page and permits stale cached data for up to 24 hours when an upstream request fails. Responses include an explicit provider cache status; stale data must not be interpreted as live market data.
 
+The Instrument Registry can still return exchange instrument metadata when CoinGecko identity enrichment is unavailable. In that case, instrument rows have unmatched canonical identities and the response includes `identity_provider_status` and warnings. Never infer canonical token identity from ticker text alone. Coin Discovery requires a usable CoinGecko response or cache.
+
+An optional CoinGecko Demo API key can be configured on the backend with environment variable `COINGECKO_API_KEY`. On Render, add it under the service's **Environment** settings. Do not commit API keys or expose them in the browser dashboard.
+
+The instrument endpoint also returns `exchange_provider_status` for Binance, Bybit, Bitget and OKX. Each venue is marked `ok`, `empty` or `error`, with a source instrument count and a short error description when the upstream request fails. This separates a genuine empty response from an exchange API outage or rate limit.
+
+CoinGecko public API requests may be rate-limited. The backend keeps a 5-minute in-process cache per requested market page and permits stale cached data for up to 24 hours when an upstream request fails. Responses include an explicit provider cache status; stale data must not be interpreted as live market data.
+
 The Instrument Registry can still return exchange instrument metadata when CoinGecko identity enrichment is unavailable. In that case, the instrument rows have unmatched canonical identities and the response includes `identity_provider_status` and warnings. Never infer canonical token identity from ticker text alone. Coin Discovery requires a usable CoinGecko response or cache.
 
 An optional CoinGecko Demo API key can be configured on the backend with environment variable `COINGECKO_API_KEY`. On Render, add it under the service's **Environment** settings. Do not commit API keys or expose them in the browser dashboard.
