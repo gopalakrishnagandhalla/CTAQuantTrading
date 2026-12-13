@@ -15,26 +15,29 @@ API docs: `http://127.0.0.1:8000/docs`
 
 ## Endpoints
 
-- `GET /api/health` — service health and research-only mode.
-- `GET /api/discovery?per_page=100&page=1` — CoinGecko ranked asset discovery.
-- `GET /api/futures/verify?symbols=BTC,ETH,SOL` — public perpetual contract metadata checks for Binance USDⓈ-M, Bybit linear, Bitget USDT-FUTURES and OKX swaps.
-- `GET /api/market/binance/BTCUSDT?interval=15m&limit=200&depth_limit=20` — Binance USDⓈ-M ticker, candles, open interest, mark/funding data and visible order-book depth.
+- `GET /api/health`
+- `GET /api/discovery?per_page=100&page=1` — CoinGecko discovery.
+- `GET /api/futures/verify?symbols=BTC,ETH,SOL` — contract metadata checks.
+- `GET /api/market/binance/BTCUSDT?interval=15m&limit=200&depth_limit=20` — Binance USD-M market snapshot.
+- `GET /api/market/bybit/BTCUSDT?interval=15m&limit=200&depth_limit=20`
+- `GET /api/market/bitget/BTCUSDT?interval=15m&limit=200&depth_limit=20`
+- `GET /api/market/okx/BTCUSDT?interval=15m&limit=200&depth_limit=20`
 
-## Market data interpretation
+## Multi-exchange data
 
-- The Binance endpoint fetches independent public endpoints concurrently and reports partial failures in `quality.source_errors`.
-- Candle timestamps are normalized to UTC and validated for increasing order and OHLC consistency.
-- Spread is calculated in basis points from best bid/ask; visible depth is quote notional across the returned levels.
-- Open-interest notional is an estimate (contracts multiplied by mark price), not an exchange-reported USD valuation.
-- Funding rate is the latest reported rate; next funding timestamp is returned separately.
-- The requested order-book levels are not total market liquidity and do not guarantee executable size.
-- The API does not yet stream WebSocket updates, persist history, estimate market impact from a full book, or create trade signals.
+The Bybit, Bitget and OKX adapters fetch public linear/swap market data and normalize candle records to a common UTC OHLCV structure. The response includes ticker, candles, order-book spread/depth, and derivatives fields where available. Individual source failures are returned under `quality.source_errors`; missing data is not fabricated.
 
-## Important limitations
+Official API references:
+- Bybit V5 market endpoints: https://bybit-exchange.github.io/docs/api-explorer/v5/market/market
+- Bitget market data: https://www.bitget.com/docs/catalog/market/market-data
+- Bitget derivatives/funding: https://www.bitget.com/docs/catalog/market/derivatives
+- OKX API V5: https://www.okx.com/docs-v5/en/
 
-- CoinGecko discovery is implemented; CoinMarketCap is not yet connected.
-- Binance is the first normalized market-data adapter. Other exchange market-data adapters are future work.
-- Futures contract metadata verification does not establish liquidity or trade quality.
-- Provider availability and rate limits can change. Missing sources are reported, not fabricated.
-- No private API keys are required for these public endpoints. Never put exchange credentials in this repository.
-- Live order execution is not implemented and must remain disabled.
+## Interpretation limits
+
+- Exchange data fields and units are not fully interchangeable. Open interest may be in contracts or base units; the API does not yet normalize contract multipliers across venues.
+- OKX swap symbol conversion assumes a simple BASE-USDT-SWAP mapping and should be validated against instrument metadata before broad automation.
+- Order-book depth covers only requested visible levels; it is not guaranteed executable liquidity.
+- Spread/depth are snapshots, not persistent or streaming observations.
+- These endpoints do not generate signals or place orders.
+- No private keys are required. Never commit exchange credentials.
