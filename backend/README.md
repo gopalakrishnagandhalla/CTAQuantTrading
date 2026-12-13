@@ -11,7 +11,9 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-API docs: `http://127.0.0.1:8000/docs`
+API docs: `http://127.0.0.1:8000/docs`.
+
+The static dashboard is deployed from the `web/` folder through GitHub Actions. Configure `CTA_CORS_ORIGINS` on your backend to the GitHub Pages origin (for example `https://gopalakrishnagandhalla.github.io`) or use `*` only for this public read-only API. The browser dashboard stores its API base URL in local browser storage; it does not contain provider or exchange secrets.
 
 ## Endpoints
 
