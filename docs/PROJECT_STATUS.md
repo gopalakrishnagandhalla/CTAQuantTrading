@@ -29,8 +29,8 @@ The repository contains a responsive multi-view static dashboard and a FastAPI r
 - No live order execution. This must remain disabled until research, validation and paper-trading stages are complete and separately authorized.
 
 ## Next build sequence
-1. Add CoinMarketCap as a secondary discovery provider with environment-based credentials, provider attribution, pagination and canonical deduplication.
-2. Deploy the FastAPI backend and configure persistent storage and HTTPS CORS for the dashboard.
+1. Deploy the FastAPI backend and configure persistent storage and HTTPS CORS so the dashboard can fetch real public market and instrument data.
+2. Add CoinMarketCap as a secondary discovery provider with environment-based credentials, provider attribution, pagination and canonical deduplication.
 3. Build synchronized WebSocket ingestion, reconnect handling, exchange clock checks, freshness monitoring and historical candle backfill.
 4. Complete cross-venue contract unit validation and normalized quantity / notional conversion; fail closed where specifications are incomplete.
 5. Build liquidity gates: spread, visible depth, slippage estimates, volume quality, funding and cross-venue divergence.
