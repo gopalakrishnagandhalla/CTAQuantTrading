@@ -1,9 +1,138 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><meta name="description" content="CTAQuantTrading research-first crypto futures intelligence dashboard"><title>CTAQuantTrading | Intelligence</title><link rel="stylesheet" href="./styles.css"></head>
-<body><header class="topbar"><a class="brand" href="./"><span class="mark">CTA</span><span>QuantTrading<small>FUTURES INTELLIGENCE</small></span></a><div class="top-actions"><span class="pill">RESEARCH MODE</span><span class="status">● FOUNDATION ONLINE</span></div></header>
-<main class="container"><section class="hero"><div><p class="eyebrow">MARKET INTELLIGENCE PLATFORM</p><h1>Trade less noise.<br><span>Demand more evidence.</span></h1><p class="intro">Broad asset discovery, exchange-level futures verification and risk-first analysis — built to reject weak data and unverified setups.</p></div><aside class="hero-card"><span class="muted-label">ENGINE STATUS</span><strong>Foundation</strong><p>Dashboard shell deployed. Data adapters are the next milestone.</p><div class="progress"><i></i></div><small>Milestone 1 · Core foundation</small></aside></section>
-<section class="stats"><article><label>Assets discovered</label><strong>—</strong><small>Provider integration pending</small></article><article><label>Futures verified</label><strong>—</strong><small>Exchange checks pending</small></article><article><label>Approved signals</label><strong>0</strong><small>Signal engine not enabled</small></article><article><label>Live execution</label><strong class="safe">OFF</strong><small>Paper / research only</small></article></section>
-<section class="layout"><article class="panel candidates"><div class="panel-head"><div><p class="eyebrow">DISCOVERY PIPELINE</p><h2>Candidate assets</h2></div><span class="tag">AWAITING DATA</span></div><div class="empty"><div class="icon">⌕</div><h3>No market feed connected</h3><p>CoinGecko and CoinMarketCap discovery will appear here after provider adapters, caching and data-quality checks are implemented.</p></div></article>
-<article class="panel"><p class="eyebrow">INDEPENDENT QUALITY GATES</p><h2>Signal verification</h2><ul class="checks"><li>Active perpetual contract <b>Pending</b></li><li>Liquidity and spread <b>Pending</b></li><li>Fresh, complete candles <b>Pending</b></li><li>Multi-timeframe structure <b>Pending</b></li><li>Risk and invalidation <b>Pending</b></li></ul></article>
-<article class="panel"><p class="eyebrow">RISK FRAMEWORK</p><h2>Fail-closed defaults</h2><ul class="plain"><li>Reject stale or incomplete data</li><li>Account for fees, slippage and funding</li><li>Require explicit trade invalidation</li><li>Validate with backtests and paper trades</li><li>Never promise returns or win rates</li></ul></article></section>
-<footer>CTAQuantTrading · Research-first development <span id="clock"></span><p>Static foundation only. This dashboard does not display live prices or generate trading signals yet.</p></footer></main><script src="./app.js" defer></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="CTAQuantTrading — research-first crypto futures intelligence, market data and liquidity monitoring.">
+  <title>CTAQuantTrading — Futures Intelligence</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#overview" aria-label="CTAQuantTrading home">
+      <span class="brand-mark">CTA<span>Q</span></span>
+      <span class="brand-copy">CTAQuantTrading<small>FUTURES INTELLIGENCE</small></span>
+    </a>
+    <div class="side-label">WORKSPACE</div>
+    <nav class="side-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
+      <button class="nav-item" data-view="discovery"><span class="nav-icon">⌕</span>Coin discovery</button>
+      <button class="nav-item" data-view="markets"><span class="nav-icon">⌁</span>Market data</button>
+      <button class="nav-item" data-view="compare"><span class="nav-icon">⇄</span>Exchange comparison</button>
+      <button class="nav-item" data-view="system"><span class="nav-icon">◈</span>System status</button>
+      <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="mode-card"><span class="live-dot"></span><div><b>Research mode</b><small>Execution disabled</small></div><span class="mode-lock">LOCKED</span></div>
+      <a class="repo-link" href="https://github.com/gopalakrishnagandhalla/CTAQuantTrading" target="_blank" rel="noreferrer">↗ View GitHub repository</a>
+      <div class="side-foot">BUILD · VERIFY · VALIDATE<br><span>v0.2 · PUBLIC PREVIEW</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="mobile-menu" id="mobileMenu" aria-label="Toggle navigation">☰</button>
+      <div class="breadcrumb"><span>Workspace</span><i>/</i><b id="pageTitle">Overview</b></div>
+      <div class="topbar-right">
+        <span class="api-indicator" id="apiIndicator"><i></i><span>API not connected</span></span>
+        <span class="top-clock" id="clock">--:-- UTC</span>
+        <span class="avatar">CQ</span>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="view active" id="view-overview">
+        <div class="page-heading">
+          <div><div class="eyebrow">MARKET INTELLIGENCE / CONTROL CENTER</div><h1>Market overview<span class="heading-period">.</span></h1><p>One workspace to discover assets, verify contracts and inspect market quality.</p></div>
+          <div class="heading-actions"><span class="badge badge-safe"><i></i> PAPER / RESEARCH ONLY</span><button class="btn btn-primary" id="refreshAll">↻ Refresh data</button></div>
+        </div>
+        <div class="notice-bar"><span class="notice-symbol">i</span><div><b>Research environment</b><span>Live order execution is not available. Market information appears only when a backend API is configured and reachable.</span></div><button class="text-button" data-go="settings">Configure API →</button></div>
+        <div class="metric-grid">
+          <article class="metric-card"><div class="metric-top"><span>DISCOVERED ASSETS</span><span class="metric-icon">⌕</span></div><strong id="metricAssets">—</strong><small id="metricAssetsNote">Waiting for discovery API</small></article>
+          <article class="metric-card"><div class="metric-top"><span>FUTURES VERIFIED</span><span class="metric-icon">◈</span></div><strong id="metricFutures">—</strong><small id="metricFuturesNote">Contract check not run</small></article>
+          <article class="metric-card"><div class="metric-top"><span>EXCHANGES ONLINE</span><span class="metric-icon">⇄</span></div><strong id="metricExchanges">—</strong><small id="metricExchangesNote">Market feeds not checked</small></article>
+          <article class="metric-card"><div class="metric-top"><span>APPROVED SIGNALS</span><span class="metric-icon">⌁</span></div><strong class="metric-zero">0</strong><small>Signal engine not implemented</small></article>
+        </div>
+        <div class="section-grid overview-grid">
+          <article class="card market-card">
+            <div class="card-heading"><div><div class="eyebrow">MULTI-VENUE SNAPSHOT</div><h2>Market watch</h2></div><button class="text-button" data-go="markets">Open market data →</button></div>
+            <div class="table-wrap"><table><thead><tr><th>INSTRUMENT</th><th>EXCHANGE</th><th>LAST PRICE</th><th>24H QUOTE VOL.</th><th>SPREAD</th><th>DATA STATUS</th></tr></thead><tbody id="watchRows"><tr><td colspan="6" class="empty-cell">Connect the API to load exchange snapshots.</td></tr></tbody></table></div>
+          </article>
+          <article class="card pipeline-card">
+            <div class="card-heading"><div><div class="eyebrow">ENGINE PIPELINE</div><h2>System modules</h2></div><span class="tiny-tag">IN DEVELOPMENT</span></div>
+            <div class="pipeline-list">
+              <div class="pipeline-row"><span class="pipeline-check done">✓</span><div><b>Asset discovery</b><small>CoinGecko adapter</small></div><span class="state state-ready">READY</span></div>
+              <div class="pipeline-row"><span class="pipeline-check done">✓</span><div><b>Contract verification</b><small>4 exchange metadata feeds</small></div><span class="state state-ready">READY</span></div>
+              <div class="pipeline-row"><span class="pipeline-check done">✓</span><div><b>Market data REST</b><small>Binance · Bybit · Bitget · OKX</small></div><span class="state state-ready">READY</span></div>
+              <div class="pipeline-row"><span class="pipeline-check partial">◷</span><div><b>Historical storage</b><small>Local SQLite snapshots</small></div><span class="state state-partial">PARTIAL</span></div>
+              <div class="pipeline-row"><span class="pipeline-check pending">·</span><div><b>Signal & risk engine</b><small>Structure, entries, SL / TP</small></div><span class="state state-pending">PENDING</span></div>
+              <div class="pipeline-row"><span class="pipeline-check pending">·</span><div><b>Backtest & paper trading</b><small>Cost-aware validation</small></div><span class="state state-pending">PENDING</span></div>
+            </div>
+          </article>
+        </div>
+        <div class="bottom-grid">
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">QUALITY FIRST</div><h2>Verification gates</h2></div></div><div class="gate-grid"><div class="gate"><span>01</span><b>Contract</b><small>Active perpetual</small></div><div class="gate"><span>02</span><b>Liquidity</b><small>Spread & depth</small></div><div class="gate"><span>03</span><b>Data quality</b><small>Fresh candles</small></div><div class="gate"><span>04</span><b>Risk</b><small>Defined invalidation</small></div></div></article>
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">LATEST ACTIVITY</div><h2>System events</h2></div><span class="tiny-tag">LOCAL SESSION</span></div><div class="activity-list" id="activityList"><div class="activity-item"><span class="activity-dot"></span><div><b>Dashboard initialized</b><small>Waiting for API configuration</small></div><time>NOW</time></div></div></article>
+        </div>
+      </section>
+
+      <section class="view" id="view-discovery">
+        <div class="page-heading"><div><div class="eyebrow">UNIVERSE SCANNER</div><h1>Coin discovery<span class="heading-period">.</span></h1><p>Discover assets broadly before checking exchange-specific futures eligibility.</p></div><button class="btn btn-primary" id="loadDiscovery">↻ Load assets</button></div>
+        <div class="filter-row"><label class="search-box">⌕ <input id="assetSearch" type="search" placeholder="Search name or symbol..."></label><label class="select-wrap"><span>PAGE SIZE</span><select id="pageSize"><option value="50">50 assets</option><option value="100" selected>100 assets</option><option value="250">250 assets</option></select></label><label class="check-label"><input type="checkbox" id="includeExcluded"> Include excluded</label></div>
+        <article class="card"><div class="card-heading"><div><div class="eyebrow">COINGECKO DISCOVERY</div><h2>Asset universe <span class="subtle-count" id="discoveryCount">—</span></h2></div><span class="tiny-tag" id="discoverySource">SOURCE NOT LOADED</span></div><div class="table-wrap"><table><thead><tr><th>ASSET</th><th>SYMBOL</th><th>MARKET CAP</th><th>24H VOLUME</th><th>PRICE</th><th>CLASSIFICATION</th></tr></thead><tbody id="assetRows"><tr><td colspan="6" class="empty-cell">Load assets after connecting your backend API.</td></tr></tbody></table></div></article>
+        <p class="footnote">Discovery is not proof of an active futures contract. CoinMarketCap integration and canonical asset identity mapping are still pending.</p>
+      </section>
+
+      <section class="view" id="view-markets">
+        <div class="page-heading"><div><div class="eyebrow">EXCHANGE MARKET FEEDS</div><h1>Market data<span class="heading-period">.</span></h1><p>Inspect public futures ticker, candles, derivatives and visible order-book conditions.</p></div><button class="btn btn-primary" id="loadMarket">↻ Fetch snapshot</button></div>
+        <div class="query-panel card">
+          <label><span>CONTRACT SYMBOL</span><input id="marketSymbol" value="BTCUSDT" maxlength="24"></label>
+          <label><span>EXCHANGE</span><select id="marketExchange"><option value="binance">Binance USD-M</option><option value="bybit">Bybit Linear</option><option value="bitget">Bitget USDT-FUTURES</option><option value="okx">OKX Swap</option></select></label>
+          <label><span>TIMEFRAME</span><select id="marketInterval"><option>1m</option><option>5m</option><option selected>15m</option><option>1h</option><option>4h</option><option>1d</option></select></label>
+          <label><span>CANDLE COUNT</span><select id="marketLimit"><option value="100">100</option><option value="200" selected>200</option><option value="500">500</option></select></label>
+        </div>
+        <div class="market-kpis" id="marketKpis"><div class="kpi card"><small>LAST PRICE</small><b>—</b></div><div class="kpi card"><small>24H QUOTE VOLUME</small><b>—</b></div><div class="kpi card"><small>OPEN INTEREST</small><b>—</b></div><div class="kpi card"><small>FUNDING RATE</small><b>—</b></div></div>
+        <div class="section-grid market-layout">
+          <article class="card chart-card"><div class="card-heading"><div><div class="eyebrow">PRICE STRUCTURE</div><h2 id="chartTitle">BTCUSDT · 15m</h2></div><span class="tiny-tag" id="candleStatus">NO DATA</span></div><canvas id="candleChart" height="280" aria-label="Candlestick chart"></canvas><div class="chart-legend"><span><i class="legend-up"></i> Bull candle</span><span><i class="legend-down"></i> Bear candle</span><span id="candleCount">0 candles</span></div></article>
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">ORDER BOOK</div><h2>Liquidity snapshot</h2></div></div><div class="book-metrics" id="bookMetrics"><div><small>BEST BID</small><b>—</b></div><div><small>BEST ASK</small><b>—</b></div><div><small>SPREAD</small><b>—</b></div><div><small>VISIBLE DEPTH</small><b>—</b></div><div><small>DEPTH IMBALANCE</small><b>—</b></div></div><div class="quality-box" id="marketQuality">No market snapshot loaded.</div></article>
+        </div>
+      </section>
+
+      <section class="view" id="view-compare">
+        <div class="page-heading"><div><div class="eyebrow">CROSS-VENUE INTELLIGENCE</div><h1>Exchange comparison<span class="heading-period">.</span></h1><p>Compare snapshots across venues. Differences can reflect timing, contract units and market structure.</p></div><button class="btn btn-primary" id="loadCompare">⇄ Compare venues</button></div>
+        <div class="query-panel card"><label><span>CONTRACT SYMBOL</span><input id="compareSymbol" value="BTCUSDT" maxlength="24"></label><label><span>TIMEFRAME</span><select id="compareInterval"><option>5m</option><option selected>15m</option><option>1h</option><option>4h</option></select></label><div class="compare-note">Four public APIs queried in parallel</div></div>
+        <div class="comparison-summary" id="compareSummary"><div class="summary-card card"><small>VENUES RECEIVED</small><b>—</b></div><div class="summary-card card"><small>PRICE DISPERSION</small><b>—</b></div><div class="summary-card card"><small>BEST OBSERVED SPREAD</small><b>—</b></div></div>
+        <article class="card"><div class="card-heading"><div><div class="eyebrow">VENUE-BY-VENUE</div><h2>Liquidity comparison</h2></div><span class="tiny-tag">PRELIMINARY HEURISTIC</span></div><div class="table-wrap"><table><thead><tr><th>EXCHANGE</th><th>LAST PRICE</th><th>24H QUOTE VOL.</th><th>SPREAD</th><th>VISIBLE DEPTH</th><th>LIQUIDITY SCORE</th><th>QUALITY</th></tr></thead><tbody id="compareRows"><tr><td colspan="7" class="empty-cell">Run a comparison to load venue data.</td></tr></tbody></table></div></article>
+        <p class="footnote">Liquidity score is an unvalidated screening heuristic, not a probability, recommendation or signal. Cross-exchange volume and open-interest units are not yet fully normalized.</p>
+      </section>
+
+      <section class="view" id="view-system">
+        <div class="page-heading"><div><div class="eyebrow">OBSERVABILITY</div><h1>System status<span class="heading-period">.</span></h1><p>Current backend reachability and implementation status.</p></div><button class="btn btn-primary" id="checkHealth">↻ Check health</button></div>
+        <div class="system-banner card" id="healthBanner"><span class="health-orb"></span><div><b>Backend not checked</b><small>Configure API base URL to inspect backend health.</small></div></div>
+        <div class="section-grid system-grid">
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">SERVICE HEALTH</div><h2>API status</h2></div></div><div class="status-list" id="serviceStatus"><div><span>FastAPI backend</span><b class="state state-pending">NOT CHECKED</b></div><div><span>Market data providers</span><b class="state state-pending">NOT CHECKED</b></div><div><span>SQLite persistence</span><b class="state state-pending">LOCAL ONLY</b></div><div><span>Live execution</span><b class="state state-ready">DISABLED</b></div></div></article>
+          <article class="card"><div class="card-heading"><div><div class="eyebrow">BUILD STATUS</div><h2>Implementation map</h2></div></div><div class="status-list"><div><span>Asset discovery</span><b class="state state-ready">IMPLEMENTED</b></div><div><span>4 exchange REST adapters</span><b class="state state-ready">IMPLEMENTED</b></div><div><span>Cross-exchange comparison</span><b class="state state-partial">PRELIMINARY</b></div><div><span>WebSocket ingestion</span><b class="state state-pending">PENDING</b></div><div><span>Signal / backtest engine</span><b class="state state-pending">PENDING</b></div></div></article>
+        </div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="page-heading"><div><div class="eyebrow">CONNECTION & PREFERENCES</div><h1>Settings<span class="heading-period">.</span></h1><p>Connect this static website to your separately hosted FastAPI backend.</p></div></div>
+        <div class="settings-grid">
+          <article class="card settings-card"><div class="eyebrow">BACKEND CONNECTION</div><h2>API base URL</h2><p class="settings-copy">Enter the public HTTPS address where the FastAPI backend is deployed. For local testing, use your local backend address. This setting is saved only in this browser.</p><label class="field-label" for="apiBase">API BASE URL</label><input class="wide-input" id="apiBase" type="url" placeholder="https://your-api-host.example.com"><div class="settings-actions"><button class="btn btn-primary" id="saveApi">Save connection</button><button class="btn btn-ghost" id="testApi">Test connection</button></div><div class="inline-feedback" id="settingsFeedback">No API URL configured.</div></article>
+          <article class="card settings-card"><div class="eyebrow">SAFETY CONTROLS</div><h2>Execution policy</h2><div class="policy-row"><div><b>Live order execution</b><small>Real orders cannot be placed from this website.</small></div><span class="policy-off">OFF</span></div><div class="policy-row"><div><b>Signal publishing</b><small>Signal verification engine is not implemented yet.</small></div><span class="policy-off">OFF</span></div><div class="policy-row"><div><b>API credentials</b><small>Never paste exchange private keys into this website.</small></div><span class="policy-off">NOT USED</span></div></article>
+        </div>
+      </section>
+      <footer class="app-footer"><span>CTAQuantTrading <b>·</b> Research-first futures intelligence</span><span>Market data may be delayed, incomplete or unavailable. Not investment advice.</span></footer>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="./app.js" defer></script>
+</body>
+</html>
