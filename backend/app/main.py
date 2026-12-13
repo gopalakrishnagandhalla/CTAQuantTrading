@@ -21,6 +21,7 @@ from .providers import (
     discover_coingecko,
     discover_coingecko_with_status,
     fetch_futures_metadata,
+    fetch_futures_metadata_with_status,
 )
 
 allowed_origins = [origin.strip() for origin in os.getenv("CTA_CORS_ORIGINS", "*").split(",") if origin.strip()]
@@ -104,7 +105,7 @@ async def instrument_registry(
     """Return exchange instrument specs even when CoinGecko identity enrichment is unavailable."""
     assets_result, metadata_result = await asyncio.gather(
         discover_coingecko_with_status(per_page=per_page, page=page),
-        fetch_futures_metadata(),
+        fetch_futures_metadata_with_status(),
         return_exceptions=True,
     )
 
@@ -126,14 +127,17 @@ async def instrument_registry(
     else:
         assets, identity_provider_status = assets_result
 
-    metadata = metadata_result
+    metadata, exchange_provider_status = metadata_result
     instruments = build_instrument_registry(metadata, assets)
     summary = summarize_registry(instruments)
     exchange_counts = {
         venue: len(metadata.get(venue, []))
         for venue in ("binance", "bybit", "bitget", "okx")
     }
-    unavailable = [venue for venue, count in exchange_counts.items() if count == 0]
+    unavailable = [
+        venue for venue, status in exchange_provider_status.items()
+        if status.get("status") != "ok"
+    ]
     warnings = []
     if identity_provider_status.get("status") == "unavailable":
         warnings.append(
@@ -144,8 +148,12 @@ async def instrument_registry(
         warnings.append(
             "CoinGecko identity enrichment is using stale cached data. Review its cache age."
         )
-    if unavailable:
-        warnings.append("No instrument metadata returned for: " + ", ".join(unavailable))
+    for venue in unavailable:
+        status = exchange_provider_status[venue]
+        if status.get("status") == "error":
+            warnings.append(f"{venue} metadata provider error: {status.get('error', 'unknown error')}")
+        else:
+            warnings.append(f"{venue} metadata provider returned no instruments.")
     if summary["ambiguous"]:
         warnings.append("Ambiguous ticker matches are deliberately left without a canonical asset ID.")
     if summary["unmatched"]:
@@ -154,9 +162,10 @@ async def instrument_registry(
         warnings.append("No eligible USDT linear perpetual instruments were normalized from the exchange responses.")
 
     return {
-        "source": "CoinGecko + public exchange instrument metadata",
+        "source": "Public exchange instrument metadata + optional CoinGecko identity enrichment",
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "identity_provider_status": identity_provider_status,
+        "exchange_provider_status": exchange_provider_status,
         "asset_page": {"per_page": per_page, "page": page, "assets_considered": len(assets)},
         "exchange_metadata_counts": exchange_counts,
         "summary": summary,
